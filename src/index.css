@@ -1,0 +1,79 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700;750;800&display=swap');
+@import 'tailwindcss';
+
+@theme static {
+  --font-sans: 'Inter', sans-serif;
+  --color-ink: #252525;
+  --color-muted: #737373;
+  --color-line: #e5e5e5;
+  --color-control: #909090;
+  --color-canvas: #FAFAFA;
+  --color-neutral-soft: #F1F1F1;
+  --color-neutral-strong: #444444;
+  --color-neutral-mark: #737373;
+  --color-brand: #ED1C24;
+  --color-brand-action: #B5121B;
+  --color-brand-deep: #B5121B;
+  --color-brand-dark: #8C0D14;
+  --color-brand-soft: #FDEBEC;
+  --color-brand-line: #f1c2c3;
+  --color-brand-mid: #d96a6e;
+  --color-brand-light: #f39fa2;
+  --color-brand-on-deep: #ffe5e6;
+  --color-chart-gray: #a5a5a5;
+  --color-chart-pale: #d4d4d4;
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink text-sm;
+  }
+
+  ::selection {
+    @apply bg-brand-soft text-brand-dark;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  @media print {
+    body * {
+      visibility: hidden;
+    }
+    [data-print],
+    [data-print] * {
+      visibility: visible;
+    }
+    [data-print] {
+      position: absolute;
+      inset: 0;
+    }
+    [data-print] button {
+      display: none;
+    }
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid var(--color-brand-action);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
