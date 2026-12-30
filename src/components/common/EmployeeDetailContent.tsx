@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { dateLabel } from '../../data/demoData'
+import { dateLabel } from '../../data/hrisSchema'
 import type { Row } from '../../types/hris'
 import { Avatar } from '../ui/Avatar'
 import { Badge } from '../ui/Badge'

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { daysBetween, money, net, period, schemas, today } from '../../data/demoData'
+import { daysBetween, money, net, period, schemas, today } from '../../data/hrisSchema'
 import type { Row } from '../../types/hris'
 import { field, primary, secondary } from '../ui/styles'
 

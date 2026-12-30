@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   Bar,
   BarChart,
@@ -16,8 +15,8 @@ import { Badge } from '../components/ui/Badge'
 import { Empty } from '../components/ui/Empty'
 import { Icon } from '../components/ui/Icon'
 import { SectionTitle } from '../components/ui/SectionTitle'
-import { card, field, ghost } from '../components/ui/styles'
-import { attendance, calendarEvents, dateLabel, shifted, today } from '../data/demoData'
+import { card, ghost } from '../components/ui/styles'
+import { dateLabel, today } from '../data/hrisSchema'
 import type { Role, Row } from '../types/hris'
 
 const colors = [
@@ -81,10 +80,20 @@ function HeroArt() {
   )
 }
 
+export type AnnouncementItem = {
+  id: string
+  title: string
+  body: string
+  event_date: string | null
+  category: string
+}
+
 type DashboardProps = {
   people: Row[]
   departments: Row[]
   leaves: Row[]
+  attendanceRows: Row[]
+  announcements: AnnouncementItem[]
   role: Role
   user: string
   go: (p: string) => void
@@ -97,6 +106,8 @@ export function DashboardPage({
   people,
   departments,
   leaves,
+  attendanceRows,
+  announcements,
   role,
   user,
   go,
@@ -104,11 +115,9 @@ export function DashboardPage({
   openLeave,
   events,
 }: DashboardProps) {
-  const [range, setRange] = useState(7)
-  const records = attendance(people, today, leaves)
-  const present = records.filter((r) => ['Present', 'Late'].includes(r.status)).length
-  const absent = records.filter((r) => r.status === 'Absent').length
-  const onLeave = records.length - present - absent
+  const present = attendanceRows.filter((r) => ['Present', 'Late'].includes(r.status)).length
+  const absent = attendanceRows.filter((r) => r.status === 'Absent').length
+  const onLeave = attendanceRows.filter((r) => r.status === 'On leave').length
   const pending = leaves.filter((r) => r.status === 'Pending')
 
   const metrics = [
@@ -146,34 +155,24 @@ export function DashboardPage({
     groups.push({ id: 'other', name: 'Other', total: unassigned, color: 'var(--color-chart-pale)' })
   }
 
-  const dates = Array.from({ length: range === 7 ? 7 : 8 }, (_, i) =>
-    shifted(range === 7 ? i - 6 : i === 7 ? 0 : (i - 7) * 4 - 1),
-  )
-
-  const chartData = dates.map((d) => {
-    const day = attendance(people, d, leaves)
-    return {
-      date: d,
-      label:
-        range === 7
-          ? dateLabel(d, { weekday: 'short' })
-          : dateLabel(d, { month: 'short', day: 'numeric' }),
-      fullLabel: dateLabel(d),
-      Present: day.filter((r) => ['Present', 'Late'].includes(r.status)).length,
-      Absent: day.filter((r) => r.status === 'Absent').length,
-    }
-  })
-
-  const max = Math.max(4, Math.ceil(people.length / 40) * 40)
+  const chartData = [
+    {
+      label: dateLabel(today, { month: 'short', day: 'numeric' }),
+      Present: present,
+      Late: attendanceRows.filter((r) => r.status === 'Late').length,
+      'On leave': onLeave,
+      Absent: absent,
+    },
+  ]
 
   const recentActivities = [
     ...(role !== 'Employee'
       ? [...people]
-          .sort((a, b) => b.hired.localeCompare(a.hired))
+          .sort((a, b) => (b.hired || '').localeCompare(a.hired || ''))
           .slice(0, 2)
           .map((e) => ({
             title: `${e.name} joined the team`,
-            detail: `New employee • ${e.department}`,
+            detail: `Employee • ${e.department || 'Unassigned'}`,
             date: e.hired,
             icon: 'recruit',
           }))
@@ -236,22 +235,7 @@ export function DashboardPage({
         <section className={`${card} min-w-0 p-4 sm:p-5`}>
           <SectionTitle
             title="Attendance Overview"
-            subtitle={
-              range === 7
-                ? 'Daily attendance for the last 7 days'
-                : 'Sampled daily attendance over the last 30 days'
-            }
-            action={
-              <select
-                aria-label="Attendance range"
-                className={`${field} w-auto font-medium`}
-                value={range}
-                onChange={(e) => setRange(+e.target.value)}
-              >
-                <option value={7}>Last 7 days</option>
-                <option value={30}>Last 30 days</option>
-              </select>
-            }
+            subtitle="Live attendance summary recorded for today"
           />
           <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-muted">
             <span className="flex items-center gap-1.5">
@@ -263,36 +247,39 @@ export function DashboardPage({
               Absent
             </span>
           </div>
-          <div className="mt-3 h-[180px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-line)" />
-                <XAxis
-                  dataKey="label"
-                  axisLine={{ stroke: 'var(--color-line)' }}
-                  tickLine={false}
-                  tick={{ fill: 'var(--color-muted)', fontSize: 12 }}
-                />
-                <YAxis
-                  domain={[0, max]}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: 'var(--color-muted)', fontSize: 12 }}
-                />
-                <Tooltip
-                  cursor={{ fill: 'var(--color-canvas)' }}
-                  contentStyle={{
-                    borderRadius: '8px',
-                    border: '1px solid var(--color-line)',
-                    fontSize: '12px',
-                  }}
-                  labelFormatter={(_, payload) => payload?.[0]?.payload?.fullLabel || ''}
-                />
-                <Bar dataKey="Present" fill="var(--color-brand)" radius={[3, 3, 0, 0]} maxBarSize={24} />
-                <Bar dataKey="Absent" fill="var(--color-neutral-mark)" radius={[3, 3, 0, 0]} maxBarSize={24} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {attendanceRows.length ? (
+            <div className="mt-3 h-[180px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-line)" />
+                  <XAxis
+                    dataKey="label"
+                    axisLine={{ stroke: 'var(--color-line)' }}
+                    tickLine={false}
+                    tick={{ fill: 'var(--color-muted)', fontSize: 12 }}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: 'var(--color-muted)', fontSize: 12 }}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'var(--color-canvas)' }}
+                    contentStyle={{
+                      borderRadius: '8px',
+                      border: '1px solid var(--color-line)',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar dataKey="Present" fill="var(--color-brand)" radius={[3, 3, 0, 0]} maxBarSize={32} />
+                  <Bar dataKey="Absent" fill="var(--color-neutral-mark)" radius={[3, 3, 0, 0]} maxBarSize={32} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <Empty label="No attendance records for today" />
+          )}
         </section>
 
         <section className={`${card} min-w-0 p-4 sm:p-5`}>
@@ -302,24 +289,26 @@ export function DashboardPage({
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={groups}
+                    data={groups.length ? groups : [{ id: 'empty', name: 'None', total: 1, color: 'var(--color-neutral-soft)' }]}
                     dataKey="total"
                     nameKey="name"
                     innerRadius={52}
                     outerRadius={72}
                     strokeWidth={0}
                   >
-                    {groups.map((entry) => (
+                    {(groups.length ? groups : [{ id: 'empty', color: 'var(--color-neutral-soft)' }]).map((entry) => (
                       <Cell key={entry.id} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: '8px',
-                      border: '1px solid var(--color-line)',
-                      fontSize: '12px',
-                    }}
-                  />
+                  {groups.length > 0 && (
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: '8px',
+                        border: '1px solid var(--color-line)',
+                        fontSize: '12px',
+                      }}
+                    />
+                  )}
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 grid content-center text-center">
@@ -335,7 +324,7 @@ export function DashboardPage({
                   <b className="tabular-nums">{d.total}</b>
                 </div>
               ))}
-              {!groups.length && <span className="text-muted">No employees to display.</span>}
+              {!groups.length && <span className="text-muted">No employees recorded yet.</span>}
             </div>
           </div>
         </section>
@@ -343,7 +332,7 @@ export function DashboardPage({
 
       <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
         <section className={`${card} p-4 sm:p-5`}>
-          <SectionTitle title="Recent Employee Activity" subtitle="Latest updates across your workspace" />
+          <SectionTitle title="Recent Employee Activity" subtitle="Latest database updates" />
           {recentActivities.length ? (
             <ul className="mt-2 divide-y divide-line">
               {recentActivities.map((a, i) => (
@@ -368,30 +357,40 @@ export function DashboardPage({
 
         <section className={`${card} p-4 sm:p-5`}>
           <SectionTitle
-            title="Upcoming Events"
-            subtitle="What's on the HR calendar"
+            title="Announcements & Events"
+            subtitle="Published HR announcements"
             action={
               <button type="button" className={ghost} onClick={events}>
-                View calendar <Icon name="right" size={15} />
+                View all <Icon name="right" size={15} />
               </button>
             }
           />
-          <ul className="mt-2 divide-y divide-line">
-            {calendarEvents.slice(0, 3).map(([title, desc, date]) => (
-              <li key={title} className="flex items-center gap-3 py-3">
-                <span className="grid w-11 shrink-0 place-items-center rounded-lg bg-brand-soft py-1 text-brand-deep">
-                  <b>{date.slice(-2)}</b>
-                  <span className="text-xs font-semibold uppercase">
-                    {dateLabel(date, { month: 'short' })}
-                  </span>
-                </span>
-                <div>
-                  <strong>{title}</strong>
-                  <p className="text-muted">{desc}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {announcements.length ? (
+            <ul className="mt-2 divide-y divide-line">
+              {announcements.slice(0, 3).map((item) => (
+                <li key={item.id} className="flex items-center gap-3 py-3">
+                  {item.event_date ? (
+                    <span className="grid w-11 shrink-0 place-items-center rounded-lg bg-brand-soft py-1 text-brand-deep">
+                      <b>{item.event_date.slice(-2)}</b>
+                      <span className="text-xs font-semibold uppercase">
+                        {dateLabel(item.event_date, { month: 'short' })}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-deep">
+                      <Icon name="calendar" size={17} />
+                    </span>
+                  )}
+                  <div>
+                    <strong>{item.title}</strong>
+                    <p className="text-muted">{item.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty label="No announcements published" />
+          )}
         </section>
       </div>
 

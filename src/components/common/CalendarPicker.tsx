@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { dateLabel, period } from '../../data/demoData'
+import { dateLabel, period } from '../../data/hrisSchema'
 import { Icon } from '../ui/Icon'
 import { iconButton } from '../ui/styles'
 

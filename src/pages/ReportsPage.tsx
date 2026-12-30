@@ -3,18 +3,20 @@ import { Empty } from '../components/ui/Empty'
 import { Icon } from '../components/ui/Icon'
 import { SectionTitle } from '../components/ui/SectionTitle'
 import { card, field, primary, secondary } from '../components/ui/styles'
-import { attendance, daysBetween, money, net, shifted, today } from '../data/demoData'
+import { money, net, shifted, today } from '../data/hrisSchema'
 import type { Row } from '../types/hris'
 
 export function ReportsPage({
   people,
   directory,
   leaves,
+  attendanceRows,
   payroll,
 }: {
   people: Row[]
   directory: Row[]
   leaves: Row[]
+  attendanceRows: Row[]
   payroll: Row[] | null
 }) {
   const [from, setFrom] = useState(shifted(-6))
@@ -23,11 +25,11 @@ export function ReportsPage({
   const invalid = !from || !to || from > to
   const inclusive = (d: string) => d >= from && d <= to
 
-  let columns = ['Date', 'Present', 'Late', 'On leave', 'Absent']
+  let columns = ['Employee', 'Date', 'Clock-in', 'Clock-out', 'Working hours', 'Status']
   const counts = (k: string) => {
     const records = k === 'status' ? directory : people
     return [...new Set(records.map((r) => r[k]))].map((v) => [
-      v,
+      v || 'Unassigned',
       records.filter((p) => p[k] === v).length,
     ])
   }
@@ -35,16 +37,16 @@ export function ReportsPage({
   const rows: (string | number)[][] = invalid
     ? []
     : type === 'Attendance'
-      ? Array.from({ length: Math.min(366, Math.max(0, daysBetween(from, to))) }, (_, i) => {
-          const d = new Date(Date.parse(from) + i * 86400000).toISOString().slice(0, 10)
-          const records = attendance(people, d, leaves)
-          return [
-            d,
-            ...['Present', 'Late', 'On leave', 'Absent'].map(
-              (s) => records.filter((r) => r.status === s).length,
-            ),
-          ]
-        })
+      ? attendanceRows
+          .filter((r) => inclusive(r.date))
+          .map((r) => [
+            people.find((e) => e.id === r.employee)?.name || r.employee,
+            r.date,
+            r.clockIn,
+            r.clockOut,
+            r.hours,
+            r.status,
+          ])
       : type === 'Leave'
         ? leaves
             .filter((r) => r.end >= from && r.start <= to)
@@ -88,7 +90,7 @@ export function ReportsPage({
             .join('')}</Row>`,
       )
       .join('')
-    const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Demo HR report"><Table>${content}</Table></Worksheet></Workbook>`
+    const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="HR Report"><Table>${content}</Table></Worksheet></Workbook>`
     const url = URL.createObjectURL(new Blob([xml], { type: 'application/xml' }))
     const link = document.createElement('a')
     link.href = url
@@ -157,7 +159,7 @@ export function ReportsPage({
       <div data-print className="p-4">
         <SectionTitle
           title={`${type} report`}
-          subtitle={`${rows.length} rows · Fictional HRIS-Linaheim demonstration data`}
+          subtitle={`${rows.length} rows · Live Supabase records`}
         />
         {invalid ? (
           <p className="mt-4 text-brand-deep" role="alert">

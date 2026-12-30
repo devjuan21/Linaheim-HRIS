@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { initials } from '../../data/demoData'
+import { initials } from '../../data/hrisSchema'
 
 export function Avatar({
   name,

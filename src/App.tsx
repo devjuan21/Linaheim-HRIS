@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { CalendarPicker } from './components/common/CalendarPicker'
 import { EmployeeDetailContent } from './components/common/EmployeeDetailContent'
@@ -14,13 +14,11 @@ import { Modal } from './components/ui/Modal'
 import { SummaryCards } from './components/ui/SummaryCards'
 import { card, danger, dangerSolid, field, primary, secondary } from './components/ui/styles'
 import {
-  attendance,
   attendanceSchema,
-  calendarEvents,
   columnLabels,
   dateLabel,
   daysBetween,
-  demo,
+  emptyWorkspaceData,
   leaveTypes,
   moduleRoutes,
   money,
@@ -30,13 +28,28 @@ import {
   routeToModule,
   schemas,
   today,
-} from './data/demoData'
-import { DashboardPage } from './pages/DashboardPage'
+} from './data/hrisSchema'
+import { isSupabaseConfigured, supabase } from './lib/supabase'
+import { DashboardPage, type AnnouncementItem } from './pages/DashboardPage'
 import { EmployeeDetailPage } from './pages/EmployeeDetailPage'
 import { LoginPage } from './pages/LoginPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SettingsPage } from './pages/SettingsPage'
-import type { ModalState, Preferences, Role, Row, SortConfig } from './types/hris'
+import { fetchCurrentUserContext, signOutUser } from './services/authService'
+import {
+  createLeaveRequest,
+  fetchAllWorkspaceData,
+  fetchAnnouncements,
+  fetchNotifications,
+  markNotificationsRead,
+  processLeaveDecision,
+  saveDepartmentRecord,
+  saveEmployeeRecord,
+  savePositionRecord,
+  saveUserPreferences,
+  updateAccountStatus,
+} from './services/hrisService'
+import type { AuthUserContext, ModalState, Preferences, Role, Row, SortConfig } from './types/hris'
 
 const compactDate = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' } as const
 const dateKeys = ['hired', 'start', 'end', 'interview', 'date']
@@ -55,9 +68,14 @@ function HRISShell() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const [data, setData] = useState(demo)
-  const [signedIn, setSignedIn] = useState(true)
-  const [role, setRole] = useState<Role>('Super Admin')
+  const [authUser, setAuthUser] = useState<AuthUserContext | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [dataLoading, setDataLoading] = useState(false)
+  const [dataError, setDataError] = useState('')
+  const [data, setData] = useState<Record<string, Row[]>>(emptyWorkspaceData)
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([])
+  const [unreadCount, setUnreadCount] = useState(0)
+
   const [collapsed, setCollapsed] = useState(false)
   const [mobile, setMobile] = useState(false)
   const [popover, setPopover] = useState('')
@@ -72,10 +90,103 @@ function HRISShell() {
   const [modal, setModal] = useState<ModalState | null>(null)
   const [toast, setToast] = useState('')
   const [readNotices, setReadNotices] = useState(false)
-  const [prefs, setPrefs] = useState<Preferences>({ name: 'Linaheim', email: true, weekly: false })
+  const [prefs, setPrefs] = useState<Preferences>({ name: 'HRIS-Linaheim', email: true, weekly: false })
 
   const searchRef = useRef<HTMLInputElement>(null)
   const headerRef = useRef<HTMLElement>(null)
+
+  const loadWorkspace = useCallback(
+    async (ctx: AuthUserContext, targetDate: string) => {
+      setDataLoading(true)
+      setDataError('')
+      try {
+        const [workspaceData, annList, notifList] = await Promise.all([
+          fetchAllWorkspaceData(targetDate),
+          fetchAnnouncements().catch(() => []),
+          fetchNotifications(ctx.userId).catch(() => []),
+        ])
+        setData(workspaceData)
+        setAnnouncements(annList)
+        setUnreadCount(notifList.filter((n) => !n.is_read).length)
+      } catch (err) {
+        setDataError(err instanceof Error ? err.message : 'Failed to load workspace data from Supabase.')
+      } finally {
+        setDataLoading(false)
+      }
+    },
+    [],
+  )
+
+  const syncAuth = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setAuthLoading(false)
+      setAuthUser(null)
+      return
+    }
+    setAuthLoading(true)
+    try {
+      const ctx = await fetchCurrentUserContext()
+      setAuthUser(ctx)
+      if (ctx) {
+        await loadWorkspace(ctx, date)
+      }
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : 'Authentication check failed.')
+      setAuthUser(null)
+    } finally {
+      setAuthLoading(false)
+    }
+  }, [date, loadWorkspace])
+
+  useEffect(() => {
+    void syncAuth()
+    if (!supabase) return
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      void syncAuth()
+    })
+    return () => subscription.unsubscribe()
+  }, [syncAuth])
+
+  useEffect(() => {
+    if (authUser) {
+      void loadWorkspace(authUser, date)
+    }
+  }, [authUser, date, loadWorkspace])
+
+  useEffect(() => {
+    const keyboard = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        searchRef.current?.focus()
+      }
+      if (e.key === 'Escape') {
+        setPopover('')
+        setMobile(false)
+      }
+    }
+    const outside = (e: PointerEvent) => {
+      if (!headerRef.current?.contains(e.target as Node)) {
+        setPopover((p) => (p === 'sidebar' ? p : ''))
+      }
+    }
+    window.addEventListener('keydown', keyboard)
+    window.addEventListener('pointerdown', outside)
+    return () => {
+      window.removeEventListener('keydown', keyboard)
+      window.removeEventListener('pointerdown', outside)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(''), 3800)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  const role: Role = authUser?.role || 'Employee'
+  const user = authUser?.fullName || 'User'
 
   const isEmployeeDetailRoute = /^\/employees\/.+/.test(location.pathname)
   const matchedPage = isEmployeeDetailRoute
@@ -90,49 +201,30 @@ function HRISShell() {
         ? matchedPage
         : 'Dashboard'
 
-  const adminHR = ['Super Admin', 'HR Administrator', 'HR Manager'].includes(role)
-  const currentAccount = data['User Management'].find(
-    (a) => a.role === role && a.status === 'Active',
-  )
-  const self = data.Employees.find((e) => e.email === currentAccount?.email) || data.Employees[3]
-  const user = currentAccount?.name || 'Demo user'
-  const scoped = data.Employees.filter((e) =>
-    role === 'Employee'
-      ? e.id === self.id
-      : role === 'Department Manager'
-        ? e.department === self.department
-        : true,
-  )
+  const adminHR = ['Super Admin', 'HR Admin', 'HR Staff'].includes(role)
+  const payrollAuthorized = ['Super Admin', 'Payroll Admin'].includes(role)
+  const scoped = data.Employees
   const workforce = scoped.filter((e) => !['Archived', 'Inactive'].includes(e.status))
   const depts = data.Departments.filter((d) => d.status !== 'Archived')
   const person = (id: string) => data.Employees.find((e) => e.id === id)
-  const scopeIds = new Set(scoped.map((e) => e.id))
-  const leaves = data['Leave Management'].filter((r) => scopeIds.has(r.employee))
+  const leaves = data['Leave Management']
   const pending = leaves.filter((r) => r.status === 'Pending').length
 
-  const canEdit = (module: string) =>
-    module === 'User Management' ? role === 'Super Admin' : adminHR && !!schemas[module]
+  const canEdit = (module: string) => {
+    if (module === 'User Management') return role === 'Super Admin'
+    if (module === 'Payroll') return payrollAuthorized
+    return adminHR && !!schemas[module]
+  }
   const canCreate = (module: string) => module === 'Leave Management' || canEdit(module)
   const canReview = (r: Row) =>
-    role !== 'Employee' && r.employee !== self.id && scopeIds.has(r.employee)
+    role !== 'Employee' && r.employee !== authUser?.employeeId
 
   const schema = page === 'Attendance' ? attendanceSchema : schemas[page]
-  const attendanceRows = attendance(workforce, date, leaves)
+  const attendanceRows = data.Attendance
   const onLeave = (r: Row) => r.status === 'On leave'
 
-  const selectRows = (module: string) =>
-    module === 'Attendance'
-      ? attendanceRows
-      : module === 'Employees'
-        ? scoped
-        : (data[module] || []).filter(
-            (r) =>
-              (!r.employee || scopeIds.has(r.employee)) &&
-              (module !== 'Payroll' || role !== 'Employee' || r.status === 'Processed'),
-          )
-
-  const sourceRows = selectRows(page)
-  const statuses = [...new Set(sourceRows.map((r) => r.status))].sort()
+  const sourceRows = page === 'Attendance' ? attendanceRows : data[page] || []
+  const statuses = [...new Set(sourceRows.map((r) => r.status).filter(Boolean))].sort()
 
   const matching = useMemo(() => {
     const filtered = sourceRows.filter(
@@ -178,11 +270,11 @@ function HRISShell() {
           .filter((p) => p.toLowerCase().includes(global.toLowerCase()))
           .map((p) => ({ label: p, hint: 'Page', go: () => go(p) })),
         ...scoped
-          .filter((e) => `${e.name} ${e.id}`.toLowerCase().includes(global.toLowerCase()))
+          .filter((e) => `${e.name} ${e.employee_number}`.toLowerCase().includes(global.toLowerCase()))
           .slice(0, 5)
           .map((e) => ({
             label: e.name,
-            hint: e.id,
+            hint: e.employee_number || e.id.slice(0, 8),
             go: () => {
               resetTable()
               setMobile(false)
@@ -224,84 +316,62 @@ function HRISShell() {
     window.scrollTo(0, 0)
   }
 
-  function changeRole(next: Role) {
-    setRole(next)
-    setSignedIn(true)
-    setPopover('')
-    setModal(null)
-    setMobile(false)
-    setReadNotices(false)
-    setGlobal('')
-    resetTable()
-    navigate('/dashboard')
-    window.scrollTo(0, 0)
-  }
-
-  useEffect(() => {
-    const keyboard = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        searchRef.current?.focus()
-      }
-      if (e.key === 'Escape') {
-        setPopover('')
-        setMobile(false)
-      }
-    }
-    const outside = (e: PointerEvent) => {
-      if (!headerRef.current?.contains(e.target as Node)) {
-        setPopover((p) => (p === 'sidebar' ? p : ''))
-      }
-    }
-    window.addEventListener('keydown', keyboard)
-    window.addEventListener('pointerdown', outside)
-    return () => {
-      window.removeEventListener('keydown', keyboard)
-      window.removeEventListener('pointerdown', outside)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => setToast(''), 3800)
-    return () => clearTimeout(timer)
-  }, [toast])
-
   const say = (message: string) => setToast(message)
   const toggle = (key: string) => setPopover((p) => (p === key ? '' : key))
 
-  function write(module: string, row: Row) {
-    setData((prev) => {
-      const old = prev[module].find((r) => r.id === row.id)
-      const updated = {
-        ...prev,
-        [module]: old ? prev[module].map((r) => (r.id === row.id ? row : r)) : [...prev[module], row],
+  async function save(module: string, form: Row) {
+    if (!authUser) return
+    const isNew = !data[module]?.some((r) => r.id === form.id)
+    try {
+      if (module === 'Departments') {
+        await saveDepartmentRecord(form, isNew)
+      } else if (module === 'Positions') {
+        await savePositionRecord(form, depts, isNew)
+      } else if (module === 'Employees') {
+        await saveEmployeeRecord(form, depts, data.Positions, isNew)
+      } else if (module === 'Leave Management' && isNew) {
+        await createLeaveRequest({
+          employeeId: form.employee,
+          leaveTypeName: form.type,
+          startDate: form.start,
+          endDate: form.end,
+          totalDays: Math.max(1, daysBetween(form.start, form.end)),
+          reason: form.reason,
+        })
+      } else {
+        throw new Error(`Saving ${module} records directly requires a dedicated form workflow.`)
       }
-      if (old && row.name !== old.name && ['Departments', 'Positions'].includes(module)) {
-        const key = module === 'Departments' ? 'department' : 'position'
-        updated.Employees = updated.Employees.map((r) =>
-          r[key] === old.name ? { ...r, [key]: row.name } : r,
-        )
-        if (module === 'Departments') {
-          updated.Positions = updated.Positions.map((r) =>
-            r.department === old.name ? { ...r, department: row.name } : r,
-          )
-        } else {
-          updated.Recruitment = updated.Recruitment.map((r) =>
-            r.vacancy === old.name ? { ...r, vacancy: row.name } : r,
-          )
-        }
-      }
-      return updated
-    })
+      setModal(null)
+      say(
+        `${schemas[module].singular[0].toUpperCase() + schemas[module].singular.slice(1)} saved to Supabase.`,
+      )
+      await loadWorkspace(authUser, date)
+    } catch (err) {
+      say(err instanceof Error ? err.message : 'Unable to save record.')
+    }
   }
 
-  function save(module: string, form: Row) {
-    write(module, form)
-    setModal(null)
-    say(
-      `${schemas[module].singular[0].toUpperCase() + schemas[module].singular.slice(1)} saved in this session.`,
-    )
+  async function handleConfirmAction() {
+    if (!modal?.row || !modal.action || !authUser) return
+    const targetModule = modal.module || page
+    try {
+      if (targetModule === 'Leave Management' && (modal.action === 'Approved' || modal.action === 'Rejected')) {
+        await processLeaveDecision(modal.row.id, modal.action)
+      } else if (targetModule === 'User Management' && (modal.action === 'Active' || modal.action === 'Inactive')) {
+        await updateAccountStatus(modal.row.id, modal.action)
+      } else if (targetModule === 'Employees' && modal.action === 'Archived') {
+        await saveEmployeeRecord({ ...modal.row, status: 'Archived' }, depts, data.Positions, false)
+      } else if (targetModule === 'Departments' && modal.action === 'Archived') {
+        await saveDepartmentRecord({ ...modal.row, status: 'Archived' }, false)
+      } else if (targetModule === 'Positions' && modal.action === 'Archived') {
+        await savePositionRecord({ ...modal.row, status: 'Archived' }, depts, false)
+      }
+      setModal(null)
+      say('Record updated in Supabase.')
+      await loadWorkspace(authUser, date)
+    } catch (err) {
+      say(err instanceof Error ? err.message : 'Update failed.')
+    }
   }
 
   function cell(r: Row, key: string, module: string): ReactNode {
@@ -313,19 +383,21 @@ function HRISShell() {
         <div className="flex min-w-[156px] items-center gap-2.5">
           <Avatar
             name={label}
-            tone={(Number(employee?.id.slice(-3)) || 1) % 4}
+            tone={(Number(employee?.employee_number?.slice(-3)) || 1) % 4}
             photo={employee?.photo}
           />
           <div>
             <div className="font-semibold text-ink">{label}</div>
-            <div className="text-sm text-muted">{employee?.id || 'Demo employee'}</div>
+            <div className="text-sm text-muted">
+              {employee?.employee_number || employee?.id?.slice(0, 8) || 'Employee'}
+            </div>
           </div>
         </div>
       )
     }
     if (key === 'net') return <strong>{money(net(r))}</strong>
     if (key === 'count') return workforce.filter((e) => e.department === r.name).length
-    if (key === 'days') return daysBetween(r.start, r.end)
+    if (key === 'days') return r.days || daysBetween(r.start, r.end)
     if (dateKeys.includes(key)) return dateLabel(r[key])
     if (budgets.includes(key) || (key === 'overtime' && module === 'Payroll')) {
       return money(+r[key])
@@ -333,38 +405,30 @@ function HRISShell() {
     return blank(r[key] || '')
   }
 
-  function signOut() {
-    setSignedIn(false)
+  async function signOut() {
+    await signOutUser()
+    setAuthUser(null)
+    setData(emptyWorkspaceData)
     setPopover('')
     setMobile(false)
     setModal(null)
   }
 
-  if (!signedIn) return <LoginPage accounts={data['User Management']} enter={changeRole} />
+  if (authLoading) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-canvas p-6">
+        <div className="flex items-center gap-3 rounded-xl border border-line bg-white px-5 py-4 shadow-panel">
+          <Logo compact />
+          <span className="font-semibold text-ink">Connecting to HRIS-Linaheim...</span>
+        </div>
+      </main>
+    )
+  }
+
+  if (!authUser) return <LoginPage onSignedIn={syncAuth} />
 
   const modalModule = modal?.module || (page === 'Employee Details' ? 'Employees' : page)
   const modalRow = modal?.row
-  const balanceFor = (id: string, type: string) =>
-    Math.max(
-      0,
-      (type === 'Vacation Leave' ? 15 : 10) -
-        leaves
-          .filter(
-            (r) =>
-              r.employee === id &&
-              r.type === type &&
-              r.status === 'Approved' &&
-              r.start.startsWith(today.slice(0, 4)),
-          )
-          .reduce((sum, r) => sum + daysBetween(r.start, r.end), 0),
-    )
-  const balanceId =
-    role === 'Employee'
-      ? self.id
-      : query.trim()
-        ? scoped.find((e) => `${e.name} ${e.id}`.toLowerCase().includes(query.toLowerCase()))?.id
-        : leaves[0]?.employee
-
   const activeNavPage = page === 'Employee Details' ? 'Employees' : page
 
   return (
@@ -379,7 +443,7 @@ function HRISShell() {
         popover={popover}
         toggle={toggle}
         go={go}
-        signOut={signOut}
+        signOut={() => void signOut()}
       />
 
       <div className={`w-full min-w-0 ${collapsed ? 'lg:pl-[72px]' : 'lg:pl-[232px]'}`}>
@@ -401,11 +465,14 @@ function HRISShell() {
           globalItems={globalItems}
           prefs={prefs}
           readNotices={readNotices}
-          setReadNotices={setReadNotices}
-          pending={pending}
+          setReadNotices={(v) => {
+            setReadNotices(v)
+            if (v && authUser) void markNotificationsRead(authUser.userId)
+          }}
+          pending={unreadCount || pending}
           go={go}
           openHelp={() => setModal({ kind: 'help' })}
-          signOut={signOut}
+          signOut={() => void signOut()}
         />
 
         <main className="mx-auto max-w-[1600px] px-4 pb-8 pt-5 sm:px-6 xl:px-7">
@@ -416,7 +483,8 @@ function HRISShell() {
                   {page}
                 </h1>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-semibold text-muted">
-                  <span className="size-1.5 rounded-full bg-brand" /> Demo workspace
+                  <span className="size-1.5 rounded-full bg-brand" />{' '}
+                  {dataLoading ? 'Syncing...' : 'Live database'}
                 </span>
               </div>
               <p className="mt-1 text-sm text-muted">
@@ -426,8 +494,8 @@ function HRISShell() {
                     : page === 'Employee Details'
                       ? 'View full employee profile, contact details, and employment history.'
                       : page === 'Reports'
-                        ? 'Review workforce trends and export demo reports.'
-                        : 'Manage your workspace preferences and demo session.')}
+                        ? 'Review workforce trends and export reports from Supabase.'
+                        : 'Manage your workspace preferences and account.')}
               </p>
             </div>
 
@@ -452,6 +520,15 @@ function HRISShell() {
             ) : null}
           </div>
 
+          {dataError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-brand-line bg-brand-soft p-4 text-sm text-brand-deep"
+            >
+              <strong>Database error:</strong> {dataError}
+            </div>
+          )}
+
           <Routes>
             <Route
               path="/dashboard"
@@ -460,6 +537,8 @@ function HRISShell() {
                   people={workforce}
                   departments={depts}
                   leaves={leaves}
+                  attendanceRows={attendanceRows}
+                  announcements={announcements}
                   role={role}
                   user={user}
                   go={go}
@@ -489,7 +568,8 @@ function HRISShell() {
                   people={workforce}
                   directory={scoped}
                   leaves={leaves}
-                  payroll={adminHR ? selectRows('Payroll') : null}
+                  attendanceRows={attendanceRows}
+                  payroll={payrollAuthorized ? data.Payroll : null}
                 />
               }
             />
@@ -498,10 +578,17 @@ function HRISShell() {
               element={
                 <SettingsPage
                   prefs={prefs}
-                  setPrefs={setPrefs}
+                  onSavePrefs={async (next) => {
+                    try {
+                      await saveUserPreferences(authUser.userId, next)
+                      setPrefs(next)
+                      say('Preferences saved.')
+                    } catch (err) {
+                      say(err instanceof Error ? err.message : 'Could not save preferences.')
+                    }
+                  }}
                   user={user}
                   role={role}
-                  say={say}
                   signOut={signOut}
                   openHelp={() => setModal({ kind: 'help' })}
                 />
@@ -525,7 +612,7 @@ function HRISShell() {
                     {page === 'Payroll' && (
                       <SummaryCards
                         items={
-                          adminHR
+                          payrollAuthorized
                             ? [
                                 ['Payroll records', matching.length],
                                 [
@@ -552,16 +639,8 @@ function HRISShell() {
                         items={[
                           [role === 'Employee' ? 'My pending requests' : 'Pending requests', pending],
                           ['Approved', leaves.filter((l) => l.status === 'Approved').length],
-                          [
-                            'Vacation balance',
-                            balanceId ? `${balanceFor(balanceId, 'Vacation Leave')} days` : '—',
-                            balanceId ? person(balanceId)?.name : undefined,
-                          ],
-                          [
-                            'Sick leave balance',
-                            balanceId ? `${balanceFor(balanceId, 'Sick Leave')} days` : '—',
-                            balanceId ? person(balanceId)?.name : undefined,
-                          ],
+                          ['Rejected', leaves.filter((l) => l.status === 'Rejected').length],
+                          ['Total requests', leaves.length],
                         ]}
                       />
                     )}
@@ -683,7 +762,7 @@ function HRISShell() {
           </Routes>
 
           <footer className="mt-6 border-t border-line pt-4 text-sm text-muted">
-            HRIS-Linaheim · Demonstration data only. Changes reset when you reload.
+            HRIS-Linaheim · Connected to Supabase PostgreSQL & Row Level Security.
           </footer>
         </main>
       </div>
@@ -697,10 +776,14 @@ function HRISShell() {
           <RecordForm
             module={modalModule}
             row={modalRow}
-            people={modalModule === 'Leave Management' && role === 'Employee' ? [self] : workforce}
+            people={
+              modalModule === 'Leave Management' && role === 'Employee'
+                ? workforce.filter((e) => e.id === authUser.employeeId)
+                : workforce
+            }
             departments={depts}
             positions={data.Positions.filter((p) => p.status !== 'Archived')}
-            save={(r) => save(modalModule, r)}
+            save={(r) => void save(modalModule, r)}
             cancel={() => setModal(null)}
             month={month}
           />
@@ -725,7 +808,7 @@ function HRISShell() {
               {modalModule === 'Payroll' && (
                 <div className="mb-4">
                   <Logo />
-                  <p className="mt-2 text-muted">Demo payslip · {modalRow.period}</p>
+                  <p className="mt-2 text-muted">Payslip · {modalRow.period}</p>
                 </div>
               )}
               <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -770,17 +853,9 @@ function HRISShell() {
                   {rolePages[modalRow.role as Role]?.join(', ')}
                 </p>
               )}
-              {modalModule === 'Leave Management' && (
-                <p className="mt-4 text-muted">
-                  {leaveTypes
-                    .slice(0, 2)
-                    .map((t) => `${t}: ${balanceFor(modalRow.employee, t)} days remaining`)
-                    .join(' · ')}
-                </p>
-              )}
               {modalModule === 'Payroll' && modalRow.status !== 'Processed' && (
                 <p className="mt-4 text-muted">
-                  Mark this payroll record as processed before generating its payslip.
+                  Finalize this payroll run before generating its official payslip.
                 </p>
               )}
             </div>
@@ -820,10 +895,15 @@ function HRISShell() {
                   <button
                     type="button"
                     className={primary}
-                    onClick={() => {
-                      write(modalModule, { ...modalRow, status: 'Approved' })
-                      setModal(null)
-                      say('Leave request approved.')
+                    onClick={async () => {
+                      try {
+                        await processLeaveDecision(modalRow.id, 'Approved')
+                        setModal(null)
+                        say('Leave request approved.')
+                        await loadWorkspace(authUser, date)
+                      } catch (err) {
+                        say(err instanceof Error ? err.message : 'Unable to approve leave request.')
+                      }
                     }}
                   >
                     Approve request
@@ -853,7 +933,7 @@ function HRISShell() {
                 </button>
               )}
             {modalModule === 'User Management' &&
-              modalRow.id !== currentAccount?.id &&
+              modalRow.id !== authUser.userId &&
               canEdit(modalModule) && (
                 <button
                   type="button"
@@ -877,8 +957,7 @@ function HRISShell() {
         <Modal title="Confirm change" close={() => setModal(null)}>
           <p>
             Set this {schemas[modalModule].singular} to{' '}
-            <strong>{modal.action?.toLowerCase()}</strong>? This updates the demo workspace for this
-            session.
+            <strong>{modal.action?.toLowerCase()}</strong>?
           </p>
           <div className="mt-5 flex justify-end gap-2">
             <button
@@ -891,11 +970,7 @@ function HRISShell() {
             <button
               type="button"
               className={modal.action === 'Active' ? primary : dangerSolid}
-              onClick={() => {
-                write(modalModule, { ...modalRow, status: modal.action! })
-                setModal(null)
-                say('Record updated.')
-              }}
+              onClick={() => void handleConfirmAction()}
             >
               Confirm change
             </button>
@@ -907,35 +982,37 @@ function HRISShell() {
         <Modal title="Help with HRIS-Linaheim" close={() => setModal(null)}>
           <div className="space-y-4 text-muted">
             <p>
-              Use the sidebar to open a module. Search, sort, or filter its records, and select{' '}
+              Use the sidebar to open a module. Search, sort, or filter records, and select{' '}
               <b>View</b> to see details and available actions.
             </p>
             <p>
-              To explore different permissions, use <b>Switch demo role / sign out</b> in your
-              profile menu.
-            </p>
-            <p>
-              This is a frontend demonstration. All records are fictional and edits reset on reload.
+              Access is enforced by Supabase Authentication and PostgreSQL Row Level Security based
+              on your assigned role.
             </p>
           </div>
         </Modal>
       )}
 
       {modal?.kind === 'events' && (
-        <Modal title="Upcoming HR events" close={() => setModal(null)}>
-          <ul className="divide-y divide-line">
-            {calendarEvents.map(([title, desc, d]) => (
-              <li key={title} className="flex gap-3 py-3">
-                <Icon name="calendar" className="mt-1 text-brand" />
-                <div>
-                  <strong>{title}</strong>
-                  <p className="text-muted">
-                    {dateLabel(d)} · {desc}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
+        <Modal title="Announcements & Events" close={() => setModal(null)}>
+          {announcements.length ? (
+            <ul className="divide-y divide-line">
+              {announcements.map((item) => (
+                <li key={item.id} className="flex gap-3 py-3">
+                  <Icon name="calendar" className="mt-1 text-brand" />
+                  <div>
+                    <strong>{item.title}</strong>
+                    <p className="text-muted">
+                      {item.event_date ? `${dateLabel(item.event_date)} · ` : ''}
+                      {item.body}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted">No announcements published yet.</p>
+          )}
         </Modal>
       )}
 
@@ -956,7 +1033,7 @@ function HRISShell() {
       {modal?.kind === 'vacancies' && (
         <Modal title="Job vacancies" close={() => setModal(null)}>
           <ul className="divide-y divide-line">
-            {[...new Set(data.Recruitment.map((r) => r.vacancy))].map((v) => (
+            {[...new Set(data.Recruitment.map((r) => r.vacancy).filter(Boolean))].map((v) => (
               <li key={v}>
                 <button
                   type="button"

@@ -1,4 +1,4 @@
-import { navGroups, rolePages } from '../../data/demoData'
+import { navGroups, rolePages } from '../../data/hrisSchema'
 import type { Role } from '../../types/hris'
 import { Avatar } from '../ui/Avatar'
 import { Icon, navIcons } from '../ui/Icon'

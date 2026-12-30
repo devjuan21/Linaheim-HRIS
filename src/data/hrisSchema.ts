@@ -9,32 +9,6 @@ export const leaveTypes = [
   'Other Leave',
 ]
 
-export const names = [
-  'Andrea Santos',
-  'Miguel Reyes',
-  'Sofia Cruz',
-  'Gabriel Mendoza',
-  'Isabella Garcia',
-  'Lucas Bautista',
-  'Mia Ramos',
-  'Daniel Aquino',
-  'Elena Torres',
-  'Paolo Flores',
-  'Nina Rivera',
-  'Marco Navarro',
-]
-
-export const departmentNames = [
-  'Operations',
-  'Technology',
-  'Sales & Marketing',
-  'Finance',
-  'Human Resources',
-  'Administration',
-]
-
-const sizes = [72, 56, 44, 32, 26, 18]
-
 const iso = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
@@ -73,130 +47,22 @@ export const initials = (name: string) =>
 export const daysBetween = (start: string, end: string) =>
   Math.floor((Date.parse(end) - Date.parse(start)) / 86400000) + 1
 
-export const net = (r: Row) => +r.salary + +r.allowances + +r.overtime - +r.deductions
+export const net = (r: Row) =>
+  Number(r.salary || 0) +
+  Number(r.allowances || 0) +
+  Number(r.overtime || 0) -
+  Number(r.deductions || 0)
 
-const titles = [
-  'Operations Associate',
-  'Software Engineer',
-  'Marketing Specialist',
-  'Finance Analyst',
-  'HR Associate',
-  'Office Coordinator',
-]
-
-const depts = departmentNames.flatMap((name, i) => Array<string>(sizes[i]).fill(name))
-
-/**
- * Demonstration-only employee dataset.
- * All names, emails, phone numbers, and employment details are fictional.
- */
-export const employees: Row[] = depts.map((department, i) => {
-  const firstNames = [
-    'Alex', 'Bea', 'Carlo', 'Diana', 'Eli', 'Faye', 'Gio', 'Hana',
-    'Iris', 'Joel', 'Kaye', 'Luis', 'Mara', 'Noel', 'Owen', 'Pia', 'Rico',
-  ]
-  const lastNames = [
-    'Abad', 'Castillo', 'Dizon', 'Lim', 'Medina', 'Ocampo', 'Perez', 'Salazar',
-    'Tan', 'Uy', 'Villanueva', 'Yap', 'Zamora', 'Valdez', 'Aguilar',
-  ]
-  const name = names[i] || `${firstNames[i % 17]} ${lastNames[Math.floor(i / 17)]}`
-  return {
-    id: `EMP-${String(i + 1).padStart(3, '0')}`,
-    name,
-    department,
-    position: titles[departmentNames.indexOf(department)],
-    status: i % 13 === 12 ? 'Probationary' : 'Active',
-    email: `${name.toLowerCase().replaceAll(' ', '.')}@example.com`,
-    phone: `+63 900 000 ${String(i + 1).padStart(4, '0')}`,
-    hired: shifted(-32 - i * 3),
-    emergency: 'Not provided',
-    address: 'Metro Manila, Philippines',
-    document: '',
-    notes: 'Joined the team',
-  }
-})
-
-export const demo: Record<string, Row[]> = {
-  Employees: employees,
-  Departments: departmentNames.map((name, i) => ({
-    id: `DEP-${i + 1}`,
-    name,
-    head: employees[sizes.slice(0, i).reduce((a, b) => a + b, 0)].name,
-    description: `Coordinates ${name.toLowerCase()} and supports day-to-day team operations.`,
-    status: 'Active',
-  })),
-  Positions: titles.map((name, i) => ({
-    id: `POS-${i + 1}`,
-    name,
-    department: departmentNames[i],
-    description: `Supports daily activities and team goals in ${departmentNames[i]}.`,
-    status: 'Active',
-  })),
-  'Leave Management': Array.from({ length: 8 }, (_, i) => ({
-    id: `LV-${i + 1}`,
-    employee: employees[i + 5].id,
-    type: leaveTypes[i % 6],
-    start: shifted(i + 1),
-    end: shifted(i + 2),
-    reason: ['Personal plans', 'Medical appointment', 'Family commitment'][i % 3],
-    status: i < 5 ? 'Pending' : 'Approved',
-  })),
-  Payroll: employees.map((e, i) => ({
-    id: `PAY-${i + 1}`,
-    employee: e.id,
-    period,
-    salary: String(27500 + (i % 8) * 2500),
-    allowances: '2500',
-    overtime: i % 5 ? '0' : '650',
-    deductions: '1800',
-    status: i % 4 && i !== 3 ? 'Draft' : 'Processed',
-  })),
-  Recruitment: [
-    {
-      id: 'APP-1',
-      name: 'Sam Villanueva',
-      vacancy: 'Marketing Specialist',
-      email: 'sam@example.com',
-      resume: '',
-      interview: shifted(3),
-      status: 'Interview',
-    },
-    {
-      id: 'APP-2',
-      name: 'Jules Medina',
-      vacancy: 'Software Engineer',
-      email: 'jules@example.com',
-      resume: '',
-      interview: '',
-      status: 'Screening',
-    },
-    {
-      id: 'APP-3',
-      name: 'Ari Tan',
-      vacancy: 'Operations Associate',
-      email: 'ari@example.com',
-      resume: '',
-      interview: '',
-      status: 'Applied',
-    },
-  ],
-  Performance: employees.slice(0, 9).map((e, i) => ({
-    id: `REV-${i + 1}`,
-    employee: e.id,
-    period,
-    rating: String(i % 2 ? 4 : 5),
-    remarks: 'Meets team goals and communicates progress clearly.',
-    status: 'Completed',
-  })),
-  'User Management': (
-    ['Super Admin', 'HR Administrator', 'HR Manager', 'Department Manager', 'Employee'] as Role[]
-  ).map((role, i) => ({
-    id: `USR-${i + 1}`,
-    name: i === 0 ? 'Maria Santos' : employees[i - 1].name,
-    email: i === 0 ? 'maria@example.com' : employees[i - 1].email,
-    role,
-    status: 'Active',
-  })),
+export const emptyWorkspaceData: Record<string, Row[]> = {
+  Employees: [],
+  Departments: [],
+  Positions: [],
+  Attendance: [],
+  'Leave Management': [],
+  Payroll: [],
+  Recruitment: [],
+  Performance: [],
+  'User Management': [],
 }
 
 export const navGroups = [
@@ -226,54 +92,22 @@ export const routeToModule: Record<string, string> = Object.fromEntries(
 
 export const rolePages: Record<Role, string[]> = {
   'Super Admin': navGroups.flatMap((g) => g.slice(1)),
-  'HR Administrator': [
+  'HR Admin': [
     'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
-    'Leave Management', 'Payroll', 'Recruitment', 'Performance', 'Reports', 'Settings',
+    'Leave Management', 'Recruitment', 'Performance', 'Reports', 'Settings',
   ],
-  'HR Manager': [
+  'HR Staff': [
     'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
-    'Leave Management', 'Payroll', 'Recruitment', 'Performance', 'Reports', 'Settings',
+    'Leave Management', 'Recruitment', 'Settings',
+  ],
+  'Payroll Admin': [
+    'Dashboard', 'Employees', 'Attendance', 'Payroll', 'Reports', 'Settings',
   ],
   'Department Manager': [
     'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
     'Leave Management', 'Performance', 'Reports', 'Settings',
   ],
   Employee: ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Payroll', 'Settings'],
-}
-
-export function attendance(records: Row[], date: string, leaves: Row[] = []): Row[] {
-  const age = Math.round((Date.parse(today) - Date.parse(date)) / 86400000)
-  if (!Number.isFinite(age) || age < 0) return []
-  const misses = [8, 13, 18, 10, 23, 16, 12]
-  return records.map((e) => {
-    const seed = /^\d+$/.test(e.id.slice(4))
-      ? +e.id.slice(4) - 1
-      : [...e.id].reduce((n, c) => n + c.charCodeAt(0), 0)
-    const rank = (seed * 37 + age * 11) % 248
-    const approved = leaves.some(
-      (l) => l.employee === e.id && l.status === 'Approved' && l.start <= date && l.end >= date,
-    )
-    const status = approved
-      ? 'On leave'
-      : rank < misses[age % 7]
-        ? 'Absent'
-        : rank < misses[age % 7] + 16
-          ? 'On leave'
-          : rank % 17 === 0
-            ? 'Late'
-            : 'Present'
-    const working = status === 'Present' || status === 'Late'
-    return {
-      id: `${e.id}-${date}`,
-      employee: e.id,
-      date,
-      clockIn: working ? (status === 'Late' ? '09:16' : '08:57') : '—',
-      clockOut: working ? '18:00' : '—',
-      hours: working ? (status === 'Late' ? '7h 44m' : '8h 03m') : '—',
-      overtime: working && rank % 11 === 0 ? '1h' : '—',
-      status,
-    }
-  })
 }
 
 export const schemas: Record<string, ModuleSchema> = {
@@ -284,14 +118,10 @@ export const schemas: Record<string, ModuleSchema> = {
       ['name', 'Full name'],
       ['department', 'Department', 'departments'],
       ['position', 'Position', 'positions'],
-      ['status', 'Employment status', ['Active', 'Probationary', 'Inactive']],
+      ['status', 'Employment status', ['Active', 'Probationary', 'On Leave', 'Inactive']],
       ['email', 'Work email', 'email'],
       ['phone', 'Phone number', 'tel'],
       ['hired', 'Date hired', 'date'],
-      ['photo', 'Profile photo URL', 'url', true],
-      ['address', 'Address', 'text', true],
-      ['emergency', 'Emergency contact', 'text', true],
-      ['document', 'Document URL', 'url', true],
       ['notes', 'Employment notes', 'textarea', true],
     ],
     columns: ['name', 'department', 'position', 'email', 'hired', 'status'],
@@ -301,7 +131,6 @@ export const schemas: Record<string, ModuleSchema> = {
     description: 'Organize teams, department leads, and responsibilities.',
     fields: [
       ['name', 'Department name'],
-      ['head', 'Department head'],
       ['description', 'Description', 'textarea'],
     ],
     columns: ['name', 'head', 'description', 'count', 'status'],
@@ -349,9 +178,8 @@ export const schemas: Record<string, ModuleSchema> = {
       ['name', 'Applicant name'],
       ['vacancy', 'Job vacancy', 'positions'],
       ['email', 'Email address', 'email'],
-      ['resume', 'Resume URL', 'url', true],
       ['interview', 'Interview date', 'date', true],
-      ['status', 'Application status', ['Applied', 'Screening', 'Interview', 'Accepted', 'Rejected']],
+      ['status', 'Application status', ['Applied', 'Screening', 'Interview', 'Offer', 'Accepted', 'Rejected']],
     ],
     columns: ['name', 'vacancy', 'email', 'interview', 'status'],
   },
@@ -369,11 +197,11 @@ export const schemas: Record<string, ModuleSchema> = {
   },
   'User Management': {
     singular: 'account',
-    description: 'Manage demo accounts, assigned roles, and access permissions.',
+    description: 'Manage user accounts, assigned roles, and access permissions.',
     fields: [
       ['name', 'Full name'],
       ['email', 'Email address', 'email'],
-      ['role', 'Assigned role', ['Super Admin', 'HR Administrator', 'HR Manager', 'Department Manager', 'Employee']],
+      ['role', 'Assigned role', ['Super Admin', 'HR Admin', 'HR Staff', 'Payroll Admin', 'Department Manager', 'Employee']],
       ['status', 'Account status', ['Active', 'Inactive']],
     ],
     columns: ['name', 'email', 'role', 'status'],
@@ -418,9 +246,3 @@ export const columnLabels: Record<string, string> = {
   clockOut: 'Clock-out',
   hours: 'Working hours',
 }
-
-export const calendarEvents: [string, string, string][] = [
-  ['New hire orientation', 'People Operations · 9:00 AM', shifted(2)],
-  ['Payroll cutoff', 'Finance · End of day', shifted(5)],
-  ['Team town hall', 'Company-wide · 2:00 PM', shifted(9)],
-]

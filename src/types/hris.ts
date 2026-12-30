@@ -1,7 +1,8 @@
 export const roles = [
   'Super Admin',
-  'HR Administrator',
-  'HR Manager',
+  'HR Admin',
+  'HR Staff',
+  'Payroll Admin',
   'Department Manager',
   'Employee',
 ] as const
@@ -44,3 +45,12 @@ export type SortConfig = {
   key: string
   direction: 'asc' | 'desc'
 } | null
+
+export type AuthUserContext = {
+  userId: string
+  email: string
+  fullName: string
+  role: Role
+  employeeId: string | null
+  departmentId: string | null
+}

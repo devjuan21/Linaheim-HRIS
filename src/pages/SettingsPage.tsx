@@ -6,39 +6,36 @@ import type { Preferences, Role } from '../types/hris'
 
 export function SettingsPage({
   prefs,
-  setPrefs,
+  onSavePrefs,
   user,
   role,
-  say,
   signOut,
   openHelp,
 }: {
   prefs: Preferences
-  setPrefs: (p: Preferences) => void
+  onSavePrefs: (p: Preferences) => Promise<void>
   user: string
   role: Role
-  say: (msg: string) => void
-  signOut: () => void
+  signOut: () => Promise<void>
   openHelp: () => void
 }) {
   return (
     <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
       <form
         className={`${card} space-y-4 p-5`}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
           const form = new FormData(e.currentTarget)
-          setPrefs({
+          await onSavePrefs({
             name: String(form.get('name')),
             email: form.has('email'),
             weekly: form.has('weekly'),
           })
-          say('Preferences saved in this session.')
         }}
       >
         <SectionTitle
           title="Workspace preferences"
-          subtitle="These settings are only kept for this demo session."
+          subtitle="Saved to your Supabase notification preferences."
         />
         <label className="block space-y-1.5 font-semibold">
           Organization name
@@ -69,8 +66,8 @@ export function SettingsPage({
 
       <section className={`${card} p-5`}>
         <SectionTitle
-          title="Demo access"
-          subtitle="Role permissions are simulated in this browser. Do not enter real employee or payroll information."
+          title="Account & Access"
+          subtitle="Authenticated via Supabase Auth and protected by PostgreSQL Row Level Security."
         />
         <div className="my-4 flex items-center gap-3">
           <Avatar name={user} />
@@ -79,9 +76,9 @@ export function SettingsPage({
             <p className="text-muted">{role}</p>
           </div>
         </div>
-        <button type="button" className={secondary} onClick={signOut}>
+        <button type="button" className={secondary} onClick={() => void signOut()}>
           <Icon name="logout" size={16} />
-          Open demo login
+          Sign out
         </button>
         <button type="button" className={`${ghost} ml-2`} onClick={openHelp}>
           Get help

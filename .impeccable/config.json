@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-30T13:21:13.701Z",
+        "reason": "Preserving typography from original Figma Make export per user brief"
+      }
+    ]
+  }
+}

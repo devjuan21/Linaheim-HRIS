@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { columnLabels } from '../../data/demoData'
+import { columnLabels } from '../../data/hrisSchema'
 import type { Row, SortConfig } from '../../types/hris'
 import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
