@@ -312,10 +312,51 @@ export async function saveEmployeeRecord(
   if (error) throw error
 }
 
-export async function updateAccountStatus(profileId: string, status: 'Active' | 'Inactive') {
+export async function updateAccountStatus(profileId: string, status: 'Active' | 'Inactive' | 'Suspended') {
   const sb = requireSupabase()
-  const { error } = await sb.from('profiles').update({ status }).eq('id', profileId)
+  const { error } = await sb.rpc('admin_set_account_status', {
+    p_target_user_id: profileId,
+    p_status: status,
+  })
   if (error) throw error
+}
+
+export async function assignUserRole(targetUserId: string, roleSlug: string) {
+  const sb = requireSupabase()
+  const { error } = await sb.rpc('admin_assign_user_role', {
+    p_target_user_id: targetUserId,
+    p_role_slug: roleSlug,
+  })
+  if (error) throw error
+}
+
+export async function provisionEmployeeAccount(payload: {
+  email: string
+  fullName: string
+  roleSlug: string
+  employeeId?: string
+}) {
+  const sb = requireSupabase()
+  const { data, error } = await sb.functions.invoke('provision-user', {
+    body: {
+      ...payload,
+      redirectTo: `${window.location.origin}/reset-password`,
+    },
+  })
+  if (error) throw error
+  if (data?.error) throw new Error(data.error)
+  return data
+}
+
+export async function fetchRolesAndPermissions() {
+  const sb = requireSupabase()
+  const [{ data: roles, error: rErr }, { data: perms, error: pErr }] = await Promise.all([
+    sb.from('roles').select('id, name, slug, description, is_privileged').order('name'),
+    sb.from('role_permissions').select('role_id, permissions(code, module, description)'),
+  ])
+  if (rErr) throw rErr
+  if (pErr) throw pErr
+  return { roles: roles || [], rolePermissions: perms || [] }
 }
 
 export async function fetchAnnouncements() {

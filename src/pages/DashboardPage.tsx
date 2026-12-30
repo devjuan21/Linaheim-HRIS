@@ -185,22 +185,45 @@ export function DashboardPage({
     })),
   ]
 
+  const roleCopy: Record<Role, { badge: string; subtitle: string }> = {
+    'Super Admin': {
+      badge: 'SYSTEM ADMINISTRATION',
+      subtitle: 'System-wide overview across employees, payroll, and access control.',
+    },
+    'HR Admin': {
+      badge: 'HR ADMINISTRATION',
+      subtitle: 'Manage employee lifecycle, attendance, leave approvals, and recruitment.',
+    },
+    'HR Staff': {
+      badge: 'HR OPERATIONS',
+      subtitle: 'Track daily employee records, attendance, and onboarding tasks.',
+    },
+    'Payroll Admin': {
+      badge: 'PAYROLL OPERATIONS',
+      subtitle: 'Monitor attendance summaries, payroll runs, and compensation records.',
+    },
+    'Department Manager': {
+      badge: 'DEPARTMENT OVERVIEW',
+      subtitle: 'Review your department team attendance, leave requests, and performance.',
+    },
+    Employee: {
+      badge: 'EMPLOYEE SELF-SERVICE',
+      subtitle: "Here's a look at your attendance, leave balances, and payslips.",
+    },
+  }
+
   return (
     <div className="space-y-5">
       <section className="relative isolate overflow-hidden rounded-xl bg-brand-deep px-6 py-[21px] text-white sm:px-7">
         <HeroArt />
         <div className="relative max-w-lg">
           <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-brand-light/55 bg-brand-dark/60 px-2.5 py-1 text-xs font-semibold tracking-wider text-brand-on-deep">
-            <span className="size-1.5 rounded-full bg-brand-light" /> PEOPLE OPERATIONS
+            <span className="size-1.5 rounded-full bg-brand-light" /> {roleCopy[role].badge}
           </div>
           <h2 className="text-[25px] font-bold leading-tight tracking-[-.035em] sm:text-[29px]">
             Welcome back, {user.split(' ')[0]}.
           </h2>
-          <p className="mt-2 text-sm text-brand-on-deep">
-            {role === 'Employee'
-              ? "Here's a look at your attendance and leave."
-              : "Here's what's happening across your organization today."}
-          </p>
+          <p className="mt-2 text-sm text-brand-on-deep">{roleCopy[role].subtitle}</p>
         </div>
       </section>
 

@@ -8,6 +8,20 @@ export async function signInWithPassword(email: string, password: string) {
   return data
 }
 
+export async function requestPasswordReset(email: string) {
+  const client = requireSupabase()
+  const { error } = await client.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/reset-password`,
+  })
+  if (error) throw error
+}
+
+export async function updateAccountPassword(newPassword: string) {
+  const client = requireSupabase()
+  const { error } = await client.auth.updateUser({ password: newPassword })
+  if (error) throw error
+}
+
 export async function signOutUser() {
   if (!supabase) return
   const { error } = await supabase.auth.signOut()
@@ -38,6 +52,11 @@ export async function fetchCurrentUserContext(): Promise<AuthUserContext | null>
       .maybeSingle(),
   ])
 
+  if (profile?.status && profile.status !== 'Active') {
+    await supabase.auth.signOut()
+    throw new Error(`Your account is ${profile.status.toLowerCase()}. Contact an administrator.`)
+  }
+
   const rolePriority: Role[] = [
     'Super Admin',
     'HR Admin',
@@ -53,8 +72,7 @@ export async function fetchCurrentUserContext(): Promise<AuthUserContext | null>
     })
     .filter((n): n is Role => Boolean(n))
 
-  const resolvedRole =
-    rolePriority.find((r) => assignedNames.includes(r)) || 'Employee'
+  const resolvedRole = rolePriority.find((r) => assignedNames.includes(r)) || 'Employee'
 
   return {
     userId,
@@ -63,5 +81,19 @@ export async function fetchCurrentUserContext(): Promise<AuthUserContext | null>
     role: resolvedRole,
     employeeId: employee?.id || null,
     departmentId: employee?.department_id || null,
+  }
+}
+
+export function defaultRouteForRole(role: Role): string {
+  switch (role) {
+    case 'Payroll Admin':
+      return '/payroll'
+    case 'Super Admin':
+    case 'HR Admin':
+    case 'HR Staff':
+    case 'Department Manager':
+    case 'Employee':
+    default:
+      return '/dashboard'
   }
 }

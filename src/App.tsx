@@ -34,8 +34,10 @@ import { DashboardPage, type AnnouncementItem } from './pages/DashboardPage'
 import { EmployeeDetailPage } from './pages/EmployeeDetailPage'
 import { LoginPage } from './pages/LoginPage'
 import { ReportsPage } from './pages/ReportsPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { fetchCurrentUserContext, signOutUser } from './services/authService'
+import { UserManagementPage } from './pages/UserManagementPage'
+import { defaultRouteForRole, fetchCurrentUserContext, signOutUser } from './services/authService'
 import {
   createLeaveRequest,
   fetchAllWorkspaceData,
@@ -70,6 +72,7 @@ function HRISShell() {
 
   const [authUser, setAuthUser] = useState<AuthUserContext | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
+  const [authError, setAuthError] = useState('')
   const [dataLoading, setDataLoading] = useState(false)
   const [dataError, setDataError] = useState('')
   const [data, setData] = useState<Record<string, Row[]>>(emptyWorkspaceData)
@@ -124,6 +127,7 @@ function HRISShell() {
       return
     }
     setAuthLoading(true)
+    setAuthError('')
     try {
       const ctx = await fetchCurrentUserContext()
       setAuthUser(ctx)
@@ -131,7 +135,7 @@ function HRISShell() {
         await loadWorkspace(ctx, date)
       }
     } catch (err) {
-      setDataError(err instanceof Error ? err.message : 'Authentication check failed.')
+      setAuthError(err instanceof Error ? err.message : 'Authentication check failed.')
       setAuthUser(null)
     } finally {
       setAuthLoading(false)
@@ -143,11 +147,15 @@ function HRISShell() {
     if (!supabase) return
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        navigate('/reset-password', { replace: true })
+        return
+      }
       void syncAuth()
     })
     return () => subscription.unsubscribe()
-  }, [syncAuth])
+  }, [syncAuth, navigate])
 
   useEffect(() => {
     if (authUser) {
@@ -425,7 +433,20 @@ function HRISShell() {
     )
   }
 
-  if (!authUser) return <LoginPage onSignedIn={syncAuth} />
+  if (location.pathname === '/reset-password') {
+    return <ResetPasswordPage onComplete={syncAuth} />
+  }
+
+  if (!authUser) {
+    if (location.pathname !== '/login') {
+      return <Navigate to="/login" replace />
+    }
+    return <LoginPage onSignedIn={syncAuth} externalError={authError} />
+  }
+
+  if (location.pathname === '/login') {
+    return <Navigate to={defaultRouteForRole(authUser.role)} replace />
+  }
 
   const modalModule = modal?.module || (page === 'Employee Details' ? 'Employees' : page)
   const modalRow = modal?.row
@@ -508,7 +529,7 @@ function HRISShell() {
                 <Icon name="calendar" size={17} className="text-brand" />
                 {dateLabel(today, compactDate)}
               </button>
-            ) : schema && canCreate(page) ? (
+            ) : schema && canCreate(page) && page !== 'User Management' ? (
               <button
                 type="button"
                 className={primary}
@@ -571,6 +592,23 @@ function HRISShell() {
                   attendanceRows={attendanceRows}
                   payroll={payrollAuthorized ? data.Payroll : null}
                 />
+              }
+            />
+            <Route
+              path="/user-management"
+              element={
+                role === 'Super Admin' ? (
+                  <UserManagementPage
+                    accounts={data['User Management']}
+                    employees={scoped}
+                    currentUserId={authUser.userId}
+                    currentRole={role}
+                    onRefresh={() => loadWorkspace(authUser, date)}
+                    say={say}
+                  />
+                ) : (
+                  <Navigate to="/dashboard" replace />
+                )
               }
             />
             <Route

@@ -1,25 +1,49 @@
 import { useState, type FormEvent } from 'react'
 import { Icon } from '../components/ui/Icon'
 import { Logo } from '../components/ui/Logo'
-import { field, primary } from '../components/ui/styles'
+import { field, ghost, primary } from '../components/ui/styles'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { signInWithPassword } from '../services/authService'
+import { requestPasswordReset, signInWithPassword } from '../services/authService'
 
-export function LoginPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
+export function LoginPage({
+  onSignedIn,
+  externalError,
+}: {
+  onSignedIn: () => Promise<void>
+  externalError?: string
+}) {
+  const [mode, setMode] = useState<'signin' | 'forgot'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(externalError || '')
+  const [notice, setNotice] = useState('')
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSignIn(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
+    setNotice('')
     setLoading(true)
     try {
       await signInWithPassword(email.trim(), password)
       await onSignedIn()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in. Check your credentials.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleForgot(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+    setLoading(true)
+    try {
+      await requestPasswordReset(email.trim())
+      setNotice('Password reset instructions have been sent if an account exists for that email.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to send password reset email.')
     } finally {
       setLoading(false)
     }
@@ -34,10 +58,12 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
             SUPABASE AUTHENTICATION
           </div>
           <h1 className="mt-3 text-3xl font-bold tracking-[-.04em]">
-            Sign in to HRIS-Linaheim
+            {mode === 'signin' ? 'Sign in to HRIS-Linaheim' : 'Reset your password'}
           </h1>
           <p className="mt-2 text-muted">
-            Sign in with your Supabase workspace account.
+            {mode === 'signin'
+              ? 'Sign in with your Supabase workspace account.'
+              : 'Enter your work email to receive a password recovery link.'}
           </p>
 
           {!isSupabaseConfigured && (
@@ -51,49 +77,119 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
             </div>
           )}
 
-          <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-            <label className="block space-y-1.5 font-semibold">
-              Work email
-              <input
-                type="email"
-                className={field}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@company.com"
-                required
-                disabled={!isSupabaseConfigured || loading}
-              />
-            </label>
-            <label className="block space-y-1.5 font-semibold">
-              Password
-              <input
-                type="password"
-                className={field}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                required
-                disabled={!isSupabaseConfigured || loading}
-              />
-            </label>
+          {mode === 'signin' ? (
+            <form className="mt-6 space-y-4" onSubmit={handleSignIn}>
+              <label className="block space-y-1.5 font-semibold">
+                Work email
+                <input
+                  type="email"
+                  className={field}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@company.com"
+                  required
+                  disabled={!isSupabaseConfigured || loading}
+                />
+              </label>
+              <label className="block space-y-1.5 font-semibold">
+                Password
+                <input
+                  type="password"
+                  className={field}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  required
+                  disabled={!isSupabaseConfigured || loading}
+                />
+              </label>
 
-            {error && (
-              <p
-                role="alert"
-                className="rounded-lg border border-brand-line bg-brand-soft p-3 text-sm text-brand-deep"
+              {(error || externalError) && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-brand-line bg-brand-soft p-3 text-sm text-brand-deep"
+                >
+                  {error || externalError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className={`${primary} w-full`}
+                disabled={!isSupabaseConfigured || loading}
               >
-                {error}
-              </p>
-            )}
+                {loading ? 'Signing in...' : 'Sign in'} <Icon name="arrow" size={17} />
+              </button>
 
-            <button
-              type="submit"
-              className={`${primary} w-full`}
-              disabled={!isSupabaseConfigured || loading}
-            >
-              {loading ? 'Signing in...' : 'Sign in'} <Icon name="arrow" size={17} />
-            </button>
-          </form>
+              <div className="text-right">
+                <button
+                  type="button"
+                  className={ghost}
+                  onClick={() => {
+                    setMode('forgot')
+                    setError('')
+                    setNotice('')
+                  }}
+                >
+                  Forgot password?
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form className="mt-6 space-y-4" onSubmit={handleForgot}>
+              <label className="block space-y-1.5 font-semibold">
+                Work email
+                <input
+                  type="email"
+                  className={field}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@company.com"
+                  required
+                  disabled={!isSupabaseConfigured || loading}
+                />
+              </label>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-brand-line bg-brand-soft p-3 text-sm text-brand-deep"
+                >
+                  {error}
+                </p>
+              )}
+              {notice && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-line bg-canvas p-3 text-sm text-ink"
+                >
+                  {notice}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className={`${primary} w-full`}
+                disabled={!isSupabaseConfigured || loading}
+              >
+                {loading ? 'Sending link...' : 'Send recovery link'}
+              </button>
+
+              <div className="text-center">
+                <button
+                  type="button"
+                  className={ghost}
+                  onClick={() => {
+                    setMode('signin')
+                    setError('')
+                    setNotice('')
+                  }}
+                >
+                  Back to sign in
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </div>
 
