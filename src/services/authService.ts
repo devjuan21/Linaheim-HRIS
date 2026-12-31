@@ -38,6 +38,7 @@ export async function fetchCurrentUserContext(): Promise<AuthUserContext | null>
   if (!session?.user) return null
 
   const userId = session.user.id
+  await supabase.rpc('ensure_current_user_profile')
   const [{ data: profile }, { data: userRoles }, { data: employee }] = await Promise.all([
     supabase.from('profiles').select('full_name, email, status').eq('id', userId).maybeSingle(),
     supabase

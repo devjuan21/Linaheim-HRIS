@@ -4,7 +4,7 @@ import { Badge } from '../components/ui/Badge'
 import { Empty } from '../components/ui/Empty'
 import { Icon } from '../components/ui/Icon'
 import { Modal } from '../components/ui/Modal'
-import { card, danger, field, filterField, primary, secondary } from '../components/ui/styles'
+import { card, danger, field, filterField, iconButton, primary, secondary } from '../components/ui/styles'
 import { dateLabel, rolePages } from '../data/hrisSchema'
 import {
   createEmployeeAccount,
@@ -40,6 +40,8 @@ export function UserManagementPage({
   const [tab, setTab] = useState<'accounts' | 'permissions'>('accounts')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [pageOffset, setPageOffset] = useState(0)
+  const PAGE_SIZE = 10
   const [rolesList, setRolesList] = useState<RoleRow[]>([])
   const [rolePerms, setRolePerms] = useState<Record<string, string[]>>({})
 
@@ -103,6 +105,10 @@ export function UserManagementPage({
           .toLowerCase()
           .includes(query.toLowerCase())),
   )
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const safeOffset = Math.min(pageOffset, totalPages - 1)
+  const pagedAccounts = filtered.slice(safeOffset * PAGE_SIZE, (safeOffset + 1) * PAGE_SIZE)
 
   const assignableRoles = rolesList.filter((r) => isSuperAdmin || !r.is_privileged)
 
@@ -245,14 +251,20 @@ export function UserManagementPage({
                   className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
                   placeholder="Search accounts, emails, or roles..."
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => {
+                    setQuery(e.target.value)
+                    setPageOffset(0)
+                  }}
                 />
               </label>
               <select
                 aria-label="Filter by status"
                 className={filterField}
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value)
+                  setPageOffset(0)
+                }}
               >
                 <option value="">All statuses</option>
                 <option value="Active">Active</option>
@@ -281,7 +293,7 @@ export function UserManagementPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {filtered.map((acc) => {
+                  {pagedAccounts.map((acc) => {
                     const isSelf = acc.id === currentUserId
                     return (
                       <tr key={acc.id} className="transition-colors hover:bg-canvas/70">
@@ -356,6 +368,37 @@ export function UserManagementPage({
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+          {filtered.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2 text-xs text-muted">
+              <span>
+                Showing {safeOffset * PAGE_SIZE + 1}–{Math.min((safeOffset + 1) * PAGE_SIZE, filtered.length)} of{' '}
+                {filtered.length}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Previous page"
+                  className={`${iconButton} border border-control disabled:opacity-45`}
+                  disabled={safeOffset === 0}
+                  onClick={() => setPageOffset(safeOffset - 1)}
+                >
+                  <Icon name="left" size={16} />
+                </button>
+                <span>
+                  Page {safeOffset + 1} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next page"
+                  className={`${iconButton} border border-control disabled:opacity-45`}
+                  disabled={safeOffset + 1 >= totalPages}
+                  onClick={() => setPageOffset(safeOffset + 1)}
+                >
+                  <Icon name="right" size={16} />
+                </button>
+              </div>
             </div>
           )}
         </section>

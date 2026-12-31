@@ -71,7 +71,7 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
       .order('created_at', { ascending: false }),
     sb
       .from('profiles')
-      .select('id, full_name, email, phone, status, created_at, last_login_at, user_roles(is_active, roles(name, slug))')
+      .select('id, full_name, email, phone, status, created_at, last_login_at, user_roles!user_roles_user_id_fkey(is_active, roles(name, slug))')
       .order('full_name'),
   ])
 
@@ -199,6 +199,10 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
     company_id: t.company_id || '',
     status: t.status,
   }))
+
+  if (userRes.error) {
+    throw new Error(`Failed to load user accounts: ${userRes.error.message}`)
+  }
 
   const userManagement: Row[] = (userRes.data || []).map((u) => {
     const roleList = Array.isArray(u.user_roles) ? u.user_roles : []
