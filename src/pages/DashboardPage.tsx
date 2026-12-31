@@ -28,58 +28,6 @@ const colors = [
   'var(--color-chart-gray)',
 ]
 
-function HeroArt() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="pointer-events-none absolute right-0 top-0 hidden h-full w-[56%] sm:block"
-      viewBox="0 0 520 160"
-      preserveAspectRatio="xMaxYMid slice"
-      fill="none"
-    >
-      <defs>
-        <pattern id="grid-dots" width="15" height="15" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r="1" className="fill-brand-on-deep" opacity=".25" />
-        </pattern>
-      </defs>
-      <path d="M192 0h328v160H192z" fill="url(#grid-dots)" />
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <circle
-          key={i}
-          cx="425"
-          cy="98"
-          r={40 + i * 21}
-          className="stroke-brand-light"
-          opacity=".27"
-        />
-      ))}
-      <path
-        d="M243 140 294 106l40 11 52-54 39 18 55-42 40 9"
-        className="stroke-brand-on-deep"
-        strokeWidth="1.5"
-        opacity=".62"
-      />
-      <path
-        d="M243 140 294 106l40 11 52-54 39 18 55-42 40 9v112H243z"
-        className="fill-brand-light"
-        opacity=".1"
-      />
-      {[
-        ['294', '106'],
-        ['386', '63'],
-        ['480', '39'],
-      ].map(([x, y]) => (
-        <circle key={x} cx={x} cy={y} r="3.5" className="fill-brand-on-deep" />
-      ))}
-      <path
-        d="M453 120h14m-7-7v14m-107-94h10m-5-5v10"
-        className="stroke-brand-on-deep"
-        opacity=".7"
-      />
-    </svg>
-  )
-}
-
 export type AnnouncementItem = {
   id: string
   title: string
@@ -185,48 +133,8 @@ export function DashboardPage({
     })),
   ]
 
-  const roleCopy: Record<Role, { badge: string; subtitle: string }> = {
-    'Super Admin': {
-      badge: 'SYSTEM ADMINISTRATION',
-      subtitle: 'System-wide overview across employees, payroll, and access control.',
-    },
-    'HR Admin': {
-      badge: 'HR ADMINISTRATION',
-      subtitle: 'Manage employee lifecycle, attendance, leave approvals, and recruitment.',
-    },
-    'HR Staff': {
-      badge: 'HR OPERATIONS',
-      subtitle: 'Track daily employee records, attendance, and onboarding tasks.',
-    },
-    'Payroll Admin': {
-      badge: 'PAYROLL OPERATIONS',
-      subtitle: 'Monitor attendance summaries, payroll runs, and compensation records.',
-    },
-    'Department Manager': {
-      badge: 'DEPARTMENT OVERVIEW',
-      subtitle: 'Review your department team attendance, leave requests, and performance.',
-    },
-    Employee: {
-      badge: 'EMPLOYEE SELF-SERVICE',
-      subtitle: "Here's a look at your attendance, leave balances, and payslips.",
-    },
-  }
-
   return (
-    <div className="space-y-5">
-      <section className="relative isolate overflow-hidden rounded-xl bg-brand-deep px-6 py-[21px] text-white sm:px-7">
-        <HeroArt />
-        <div className="relative max-w-lg">
-          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-brand-light/55 bg-brand-dark/60 px-2.5 py-1 text-xs font-semibold tracking-wider text-brand-on-deep">
-            <span className="size-1.5 rounded-full bg-brand-light" /> {roleCopy[role].badge}
-          </div>
-          <h2 className="text-[25px] font-bold leading-tight tracking-[-.035em] sm:text-[29px]">
-            Welcome back, {user.split(' ')[0]}.
-          </h2>
-          <p className="mt-2 text-sm text-brand-on-deep">{roleCopy[role].subtitle}</p>
-        </div>
-      </section>
-
+    <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {metrics.map(([title, value, icon, tone, link, foot]) => (
           <button

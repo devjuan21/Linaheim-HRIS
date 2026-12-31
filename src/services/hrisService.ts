@@ -32,7 +32,7 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
     sb
       .from('employees')
       .select(
-        'id, employee_number, full_name, first_name, middle_name, last_name, work_email, phone, hire_date, employment_status, photo_path, notes, company_id, department_id, position_id, departments!employees_department_id_fkey(name), positions(title)',
+        'id, profile_id, employee_number, full_name, first_name, middle_name, last_name, work_email, phone, hire_date, employment_status, photo_path, notes, company_id, department_id, position_id, departments!employees_department_id_fkey(name), positions(title), companies(name)',
       )
       .order('hire_date', { ascending: false }),
     sb
@@ -71,7 +71,7 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
       .order('created_at', { ascending: false }),
     sb
       .from('profiles')
-      .select('id, full_name, email, status, user_roles(roles(name))')
+      .select('id, full_name, email, phone, status, created_at, last_login_at, user_roles(is_active, roles(name, slug))')
       .order('full_name'),
   ])
 
@@ -83,11 +83,13 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
 
   const Employees: Row[] = (empRes.data || []).map((e) => ({
     id: e.id,
+    profile_id: e.profile_id || '',
     employee_number: e.employee_number || '',
     name: e.full_name || `${e.first_name} ${e.last_name}`,
     department: unwrapName(e.departments, 'name'),
     department_id: e.department_id || '',
     company_id: e.company_id || '',
+    company: unwrapName(e.companies, 'name'),
     position: unwrapName(e.positions, 'title'),
     position_id: e.position_id || '',
     status: e.employment_status || 'Active',
@@ -200,12 +202,22 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
 
   const userManagement: Row[] = (userRes.data || []).map((u) => {
     const roleList = Array.isArray(u.user_roles) ? u.user_roles : []
-    const firstRole = roleList[0]?.roles as { name?: string } | undefined
+    const activeRoleEntry =
+      roleList.find((ur) => (ur as { is_active?: boolean }).is_active !== false) || roleList[0]
+    const roleObj = activeRoleEntry?.roles as { name?: string; slug?: string } | undefined
+    const linkedEmp = Employees.find((e) => e.profile_id === u.id)
     return {
       id: u.id,
       name: u.full_name,
       email: u.email,
-      role: firstRole?.name || 'Employee',
+      phone: u.phone || '',
+      role: roleObj?.name || 'Employee',
+      role_slug: roleObj?.slug || 'employee',
+      employee_id: linkedEmp?.id || '',
+      linked_employee: linkedEmp ? `${linkedEmp.name} (${linkedEmp.employee_number})` : '—',
+      company: linkedEmp?.company || 'All OneLGC',
+      created_at: u.created_at || '',
+      last_login_at: u.last_login_at || '',
       status: u.status,
     }
   })
@@ -581,11 +593,17 @@ export async function saveEmployeeRecord(
 
 export async function updateAccountStatus(profileId: string, status: 'Active' | 'Inactive' | 'Suspended') {
   const sb = requireSupabase()
-  const { error } = await sb.rpc('admin_set_account_status', {
-    p_target_user_id: profileId,
-    p_status: status,
+  const { data, error } = await sb.functions.invoke('provision-user', {
+    body: { action: 'set_status', userId: profileId, status },
   })
-  if (error) throw error
+  if (error || data?.error) {
+    // Fallback to PostgreSQL RPC if Edge Function is not deployed
+    const { error: rpcErr } = await sb.rpc('admin_set_account_status', {
+      p_target_user_id: profileId,
+      p_status: status,
+    })
+    if (rpcErr) throw rpcErr
+  }
 }
 
 export async function assignUserRole(targetUserId: string, roleSlug: string) {
@@ -597,18 +615,37 @@ export async function assignUserRole(targetUserId: string, roleSlug: string) {
   if (error) throw error
 }
 
-export async function provisionEmployeeAccount(payload: {
+export async function createEmployeeAccount(payload: {
   email: string
   fullName: string
   roleSlug: string
+  password: string
+  status: 'Active' | 'Inactive'
   employeeId?: string
+  phone?: string
 }) {
   const sb = requireSupabase()
   const { data, error } = await sb.functions.invoke('provision-user', {
-    body: {
-      ...payload,
-      redirectTo: `${window.location.origin}/reset-password`,
-    },
+    body: { action: 'create', ...payload },
+  })
+  if (error) throw error
+  if (data?.error) throw new Error(data.error)
+  return data
+}
+
+export async function editEmployeeAccount(payload: {
+  userId: string
+  fullName: string
+  email: string
+  roleSlug: string
+  status: 'Active' | 'Inactive'
+  employeeId?: string
+  phone?: string
+  password?: string
+}) {
+  const sb = requireSupabase()
+  const { data, error } = await sb.functions.invoke('provision-user', {
+    body: { action: 'update', ...payload },
   })
   if (error) throw error
   if (data?.error) throw new Error(data.error)

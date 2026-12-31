@@ -95,6 +95,14 @@ export const routeToModule: Record<string, string> = Object.fromEntries(
 
 export const rolePages: Record<Role, string[]> = {
   'Super Admin': navGroups.flatMap((g) => g.slice(1)),
+  'Group HR Director': [
+    'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
+    'Leave Management', 'Recruitment', 'Performance', 'Training', 'Reports', 'Settings',
+  ],
+  'Affiliate HR Admin': [
+    'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
+    'Leave Management', 'Recruitment', 'Performance', 'Training', 'Reports', 'Settings',
+  ],
   'HR Admin': [
     'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
     'Leave Management', 'Recruitment', 'Performance', 'Training', 'Reports', 'Settings',
@@ -103,12 +111,18 @@ export const rolePages: Record<Role, string[]> = {
     'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
     'Leave Management', 'Recruitment', 'Training', 'Settings',
   ],
+  'Payroll Officer': [
+    'Dashboard', 'Employees', 'Attendance', 'Payroll', 'Reports', 'Settings',
+  ],
   'Payroll Admin': [
     'Dashboard', 'Employees', 'Attendance', 'Payroll', 'Reports', 'Settings',
   ],
   'Department Manager': [
     'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
     'Leave Management', 'Performance', 'Training', 'Reports', 'Settings',
+  ],
+  Supervisor: [
+    'Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Performance', 'Training', 'Settings',
   ],
   Employee: ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Payroll', 'Training', 'Settings'],
 }

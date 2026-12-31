@@ -12,6 +12,7 @@ import {
   Clock,
   Download,
   Eye,
+  EyeOff,
   FileText,
   GraduationCap,
   HelpCircle,
@@ -77,6 +78,7 @@ const iconMap = {
   restore: RotateCcw,
   document: FileText,
   eye: Eye,
+  eyeOff: EyeOff,
   edit: Pencil,
   trash: Trash2,
 } as const

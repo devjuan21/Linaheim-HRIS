@@ -1,9 +1,13 @@
 export const roles = [
   'Super Admin',
+  'Group HR Director',
+  'Affiliate HR Admin',
   'HR Admin',
   'HR Staff',
+  'Payroll Officer',
   'Payroll Admin',
   'Department Manager',
+  'Supervisor',
   'Employee',
 ] as const
 

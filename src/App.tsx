@@ -559,10 +559,9 @@ function HRISShell() {
                 <h1 className="text-xl font-bold leading-tight tracking-[-.03em] text-ink sm:text-2xl">
                   {page}
                 </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2 py-0.5 text-[11px] font-semibold text-muted">
-                  <span className="size-1.5 rounded-full bg-brand" />{' '}
-                  {dataLoading ? 'Syncing...' : 'Live database'}
-                </span>
+                {dataLoading && (
+                  <span className="text-xs text-muted">Syncing...</span>
+                )}
               </div>
               <p className="mt-0.5 text-xs text-muted sm:text-sm">
                 {schema?.description ||
@@ -953,10 +952,6 @@ function HRISShell() {
               }
             />
           </Routes>
-
-          <footer className="mt-4 border-t border-line pt-3 text-xs text-muted">
-            HRIS-Linaheim · Connected to Supabase PostgreSQL &amp; Row Level Security.
-          </footer>
         </main>
       </div>
 

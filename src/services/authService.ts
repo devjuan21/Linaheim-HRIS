@@ -59,10 +59,14 @@ export async function fetchCurrentUserContext(): Promise<AuthUserContext | null>
 
   const rolePriority: Role[] = [
     'Super Admin',
+    'Group HR Director',
+    'Affiliate HR Admin',
     'HR Admin',
+    'Payroll Officer',
     'Payroll Admin',
     'HR Staff',
     'Department Manager',
+    'Supervisor',
     'Employee',
   ]
   const assignedNames = (userRoles || [])
@@ -87,12 +91,8 @@ export async function fetchCurrentUserContext(): Promise<AuthUserContext | null>
 export function defaultRouteForRole(role: Role): string {
   switch (role) {
     case 'Payroll Admin':
+    case 'Payroll Officer':
       return '/payroll'
-    case 'Super Admin':
-    case 'HR Admin':
-    case 'HR Staff':
-    case 'Department Manager':
-    case 'Employee':
     default:
       return '/dashboard'
   }
