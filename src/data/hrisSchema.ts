@@ -67,7 +67,7 @@ export const emptyWorkspaceData: Record<string, Row[]> = {
 }
 
 export const navGroups = [
-  ['WORKSPACE', 'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance', 'Leave Management', 'Payroll'],
+  ['WORKSPACE', 'Dashboard', 'Employees', 'Onboarding', 'Departments', 'Positions', 'Attendance', 'Leave Management', 'Payroll'],
   ['TALENT', 'Recruitment', 'Performance', 'Training', 'Reports'],
   ['ADMINISTRATION', 'Control Center', 'User Management', 'Settings'],
 ]
@@ -76,6 +76,7 @@ export const moduleRoutes: Record<string, string> = {
   'Control Center': '/control-center',
   Dashboard: '/dashboard',
   Employees: '/employees',
+  Onboarding: '/onboarding',
   Departments: '/departments',
   Positions: '/positions',
   Attendance: '/attendance',
@@ -96,19 +97,19 @@ export const routeToModule: Record<string, string> = Object.fromEntries(
 export const rolePages: Record<Role, string[]> = {
   'Super Admin': navGroups.flatMap((g) => g.slice(1)),
   'Group HR Director': [
-    'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
+    'Dashboard', 'Employees', 'Onboarding', 'Departments', 'Positions', 'Attendance',
     'Leave Management', 'Recruitment', 'Performance', 'Training', 'Reports', 'Settings',
   ],
   'Affiliate HR Admin': [
-    'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
+    'Dashboard', 'Employees', 'Onboarding', 'Departments', 'Positions', 'Attendance',
     'Leave Management', 'Recruitment', 'Performance', 'Training', 'Reports', 'Settings',
   ],
   'HR Admin': [
-    'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
+    'Dashboard', 'Employees', 'Onboarding', 'Departments', 'Positions', 'Attendance',
     'Leave Management', 'Recruitment', 'Performance', 'Training', 'Reports', 'Settings',
   ],
   'HR Staff': [
-    'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
+    'Dashboard', 'Employees', 'Onboarding', 'Departments', 'Positions', 'Attendance',
     'Leave Management', 'Recruitment', 'Training', 'Settings',
   ],
   'Payroll Officer': [
@@ -118,13 +119,13 @@ export const rolePages: Record<Role, string[]> = {
     'Dashboard', 'Employees', 'Attendance', 'Payroll', 'Reports', 'Settings',
   ],
   'Department Manager': [
-    'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
+    'Dashboard', 'Employees', 'Onboarding', 'Departments', 'Positions', 'Attendance',
     'Leave Management', 'Performance', 'Training', 'Reports', 'Settings',
   ],
   Supervisor: [
-    'Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Performance', 'Training', 'Settings',
+    'Dashboard', 'Employees', 'Onboarding', 'Attendance', 'Leave Management', 'Performance', 'Training', 'Settings',
   ],
-  Employee: ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Payroll', 'Training', 'Settings'],
+  Employee: ['Dashboard', 'Employees', 'Onboarding', 'Attendance', 'Leave Management', 'Payroll', 'Training', 'Settings'],
 }
 
 export const schemas: Record<string, ModuleSchema> = {

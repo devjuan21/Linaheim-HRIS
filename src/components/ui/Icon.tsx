@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   Download,
   Eye,
@@ -85,6 +86,7 @@ const iconMap = {
   trash: Trash2,
   sun: Sun,
   moon: Moon,
+  onboarding: ClipboardCheck,
 } as const
 
 export type IconName = keyof typeof iconMap
@@ -93,6 +95,7 @@ export const navIcons: Record<string, IconName> = {
   'Control Center': 'control',
   Dashboard: 'grid',
   Employees: 'users',
+  Onboarding: 'onboarding',
   Departments: 'building',
   Positions: 'briefcase',
   Attendance: 'clock',

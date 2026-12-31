@@ -1,9 +1,9 @@
 import { Icon } from './Icon'
 
 export function Badge({ value }: { value: string }) {
-  const tone = ['Active', 'Approved', 'Present', 'Processed', 'Accepted', 'Completed'].includes(value)
+  const tone = ['Active', 'Approved', 'Present', 'Processed', 'Accepted', 'Completed', 'Verified'].includes(value)
     ? 'positive'
-    : ['Pending', 'Probationary', 'Late', 'Interview', 'On leave', 'Screening'].includes(value)
+    : ['Pending', 'Probationary', 'Late', 'Interview', 'On leave', 'Screening', 'In Progress', 'Awaiting Approval', 'Submitted', 'Not Started', 'Requested'].includes(value)
       ? 'waiting'
       : ['Rejected', 'Absent'].includes(value)
         ? 'negative'

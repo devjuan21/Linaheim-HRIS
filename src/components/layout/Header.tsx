@@ -116,6 +116,18 @@ export function Header({
             <Icon name="right" size={13} className="hidden text-muted sm:block" />
             <span className="hidden min-w-0 truncate font-semibold sm:block">Profile</span>
           </>
+        ) : page === 'Onboarding Details' ? (
+          <>
+            <button
+              type="button"
+              onClick={() => go('Onboarding')}
+              className="hidden rounded px-1 py-0.5 text-muted transition-colors hover:bg-canvas hover:text-brand-action sm:inline"
+            >
+              Onboarding
+            </button>
+            <Icon name="right" size={13} className="hidden text-muted sm:block" />
+            <span className="hidden min-w-0 truncate font-semibold sm:block">Details</span>
+          </>
         ) : (
           <span className="hidden min-w-0 truncate font-semibold sm:block">{page}</span>
         )}

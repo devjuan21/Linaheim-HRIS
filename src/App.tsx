@@ -34,6 +34,8 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { DashboardPage, type AnnouncementItem } from './pages/DashboardPage'
 import { EmployeeDetailPage } from './pages/EmployeeDetailPage'
 import { LoginPage } from './pages/LoginPage'
+import { OnboardingDetailPage } from './pages/OnboardingDetailPage'
+import { OnboardingPage } from './pages/OnboardingPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -228,17 +230,24 @@ function HRISShell() {
   const user = authUser?.fullName || 'User'
 
   const isEmployeeDetailRoute = /^\/employees\/.+/.test(location.pathname)
+  const isOnboardingDetailRoute = /^\/onboarding\/.+/.test(location.pathname)
   const matchedPage = isEmployeeDetailRoute
     ? 'Employee Details'
-    : routeToModule[location.pathname] || 'Dashboard'
+    : isOnboardingDetailRoute
+      ? 'Onboarding Details'
+      : routeToModule[location.pathname] || 'Dashboard'
   const page =
     matchedPage === 'Employee Details'
       ? rolePages[role].includes('Employees')
         ? 'Employee Details'
         : 'Dashboard'
-      : rolePages[role].includes(matchedPage)
-        ? matchedPage
-        : 'Dashboard'
+      : matchedPage === 'Onboarding Details'
+        ? rolePages[role].includes('Onboarding')
+          ? 'Onboarding Details'
+          : 'Dashboard'
+        : rolePages[role].includes(matchedPage)
+          ? matchedPage
+          : 'Dashboard'
 
   const adminHR = ['Super Admin', 'HR Admin', 'HR Staff'].includes(role)
   const payrollAuthorized = ['Super Admin', 'Payroll Admin'].includes(role)
@@ -515,7 +524,12 @@ function HRISShell() {
 
   const modalModule = modal?.module || (page === 'Employee Details' ? 'Employees' : page)
   const modalRow = modal?.row
-  const activeNavPage = page === 'Employee Details' ? 'Employees' : page
+  const activeNavPage =
+    page === 'Employee Details'
+      ? 'Employees'
+      : page === 'Onboarding Details'
+        ? 'Onboarding'
+        : page
 
   return (
     <div className="flex min-h-dvh">
@@ -581,6 +595,8 @@ function HRISShell() {
                     ? 'Your HR activity and workforce insights at a glance.'
                     : page === 'Employee Details'
                       ? 'View full employee profile, contact details, and employment history.'
+                      : page === 'Onboarding' || page === 'Onboarding Details'
+                        ? 'Manage new hire preboarding, checklists, documents, and HR approvals.'
                       : page === 'Reports'
                         ? 'Review workforce trends and export reports from Supabase.'
                         : 'Manage your workspace preferences and account.')}
@@ -634,6 +650,39 @@ function HRISShell() {
                   openLeave={(row) => setModal({ kind: 'view', module: 'Leave Management', row })}
                   events={() => setModal({ kind: 'events' })}
                 />
+              }
+            />
+            <Route
+              path="/onboarding"
+              element={
+                rolePages[role].includes('Onboarding') ? (
+                  <OnboardingPage
+                    role={role}
+                    companies={companies.filter((c) => c.status !== 'Archived')}
+                    departments={depts}
+                    positions={data.Positions.filter((p) => p.status !== 'Archived')}
+                    employees={scoped}
+                    accounts={data['User Management']}
+                    selectedCompanyId={selectedCompanyId}
+                    say={say}
+                  />
+                ) : (
+                  <Navigate to="/dashboard" replace />
+                )
+              }
+            />
+            <Route
+              path="/onboarding/:id"
+              element={
+                rolePages[role].includes('Onboarding') ? (
+                  <OnboardingDetailPage
+                    role={role}
+                    accounts={data['User Management']}
+                    say={say}
+                  />
+                ) : (
+                  <Navigate to="/dashboard" replace />
+                )
               }
             />
             <Route
