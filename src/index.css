@@ -74,6 +74,7 @@ html.dark {
 }
 
 /* Genuine circular reveal via View Transitions API — zero opacity fade or crossfade */
+::view-transition-group(root),
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;

@@ -2,7 +2,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useRef,
   useState,
   type ReactNode,
@@ -34,7 +33,10 @@ function getInitialTheme(): ThemeMode {
 }
 
 function applyThemeToDom(next: ThemeMode) {
-  document.documentElement.classList.toggle('dark', next === 'dark')
+  const isDark = next === 'dark'
+  if (document.documentElement.classList.contains('dark') !== isDark) {
+    document.documentElement.classList.toggle('dark', isDark)
+  }
   try {
     window.localStorage.setItem(STORAGE_KEY, next)
   } catch {
@@ -46,10 +48,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme)
   const [isTransitioning, setIsTransitioning] = useState(false)
   const transitioningRef = useRef(false)
-
-  useEffect(() => {
-    applyThemeToDom(theme)
-  }, [theme])
+  const transitionSeqRef = useRef(0)
 
   const setThemeMode = useCallback(
     (next: ThemeMode, triggerEl?: HTMLElement | null) => {
@@ -71,6 +70,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
       transitioningRef.current = true
       setIsTransitioning(true)
+      const seq = ++transitionSeqRef.current
 
       const rect = triggerEl?.getBoundingClientRect()
       const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 48
@@ -92,6 +92,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
       transition.ready
         .then(() => {
+          if (seq !== transitionSeqRef.current) return
           const clipPath = goingDark
             ? [`circle(0px at ${x}px ${y}px)`, `circle(${maxRadius}px at ${x}px ${y}px)`]
             : [`circle(${maxRadius}px at ${x}px ${y}px)`, `circle(0px at ${x}px ${y}px)`]
@@ -101,16 +102,24 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
             {
               duration: 520,
               easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-              pseudoElement: goingDark ? '::view-transition-new(root)' : '::view-transition-old(root)',
+              fill: 'both',
+              pseudoElement: goingDark
+                ? '::view-transition-new(root)'
+                : '::view-transition-old(root)',
             },
           )
         })
         .catch(() => {})
 
       transition.finished.finally(() => {
-        delete document.documentElement.dataset.themeTransition
-        transitioningRef.current = false
-        setIsTransitioning(false)
+        if (seq !== transitionSeqRef.current) return
+        // Defer re-enabling CSS transitions by one frame so settled elements never re-animate
+        requestAnimationFrame(() => {
+          if (seq !== transitionSeqRef.current) return
+          delete document.documentElement.dataset.themeTransition
+          transitioningRef.current = false
+          setIsTransitioning(false)
+        })
       })
     },
     [theme],

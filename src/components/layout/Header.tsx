@@ -200,7 +200,7 @@ export function Header({
           className={iconButton}
           aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          disabled={isTransitioning}
+          aria-busy={isTransitioning}
           onClick={(e) => toggleTheme(e.currentTarget)}
         >
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
