@@ -47,14 +47,14 @@ export function Sidebar({
         } ${collapsed ? 'lg:w-[72px]' : 'lg:w-[232px]'}`}
       >
         <div
-          className={`flex h-[71px] shrink-0 items-center border-b border-line px-4 ${
+          className={`flex h-14 shrink-0 items-center border-b border-line px-3.5 ${
             collapsed ? 'lg:justify-center lg:px-0' : ''
           }`}
         >
           <button
             type="button"
             aria-label="HRIS-Linaheim dashboard"
-            className="flex min-h-11 items-center text-left"
+            className="flex h-10 items-center text-left"
             onClick={() => go('Dashboard')}
           >
             <span className={collapsed ? 'lg:hidden' : ''}>
@@ -70,15 +70,15 @@ export function Sidebar({
 
         <nav
           aria-label="Main navigation"
-          className={`flex-1 overflow-y-auto px-3 py-3 ${collapsed ? 'lg:px-2.5' : ''}`}
+          className={`flex-1 overflow-y-auto px-2.5 py-2.5 ${collapsed ? 'lg:px-2' : ''}`}
         >
           {navGroups.map(([label, ...items]) => {
             const available = items.filter((item) => rolePages[role].includes(item))
             if (!available.length) return null
             return (
-              <div key={label} className="mb-3.5">
+              <div key={label} className="mb-2.5">
                 <div
-                  className={`px-2.5 pb-1.5 pt-1 text-xs font-bold tracking-[.08em] text-muted ${
+                  className={`px-2.5 pb-1 pt-1 text-[11px] font-bold tracking-[.06em] text-muted ${
                     collapsed ? 'lg:sr-only' : ''
                   }`}
                 >
@@ -93,15 +93,15 @@ export function Sidebar({
                       aria-label={item}
                       aria-current={item === page ? 'page' : undefined}
                       onClick={() => go(item)}
-                      className={`relative flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium ${
+                      className={`relative flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium transition-colors ${
                         collapsed ? 'lg:justify-center lg:px-0' : ''
                       } ${
                         page === item
-                          ? 'bg-brand-soft font-semibold text-brand-deep before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-brand'
+                          ? 'bg-brand-soft font-semibold text-brand-deep before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand'
                           : 'text-muted hover:bg-canvas hover:text-ink'
                       }`}
                     >
-                      <Icon name={navIcons[item]} size={18} />
+                      <Icon name={navIcons[item]} size={17} />
                       <span className={collapsed ? 'lg:hidden' : ''}>{item}</span>
                     </button>
                   ))}

@@ -71,7 +71,7 @@ export function Header({
   return (
     <header
       ref={headerRef}
-      className="relative z-20 flex min-h-[71px] items-center justify-between gap-2 border-b border-line bg-white px-3 sm:gap-4 sm:px-6"
+      className="relative z-20 flex h-14 items-center justify-between gap-2 border-b border-line bg-white px-3 sm:gap-3 sm:px-5"
     >
       <div className="flex min-w-0 shrink items-center gap-2">
         <button
@@ -105,7 +105,7 @@ export function Header({
             aria-label="Affiliate company scope"
             value={selectedCompanyId}
             onChange={(e) => onSelectCompany(e.target.value)}
-            className="hidden h-10 max-w-[190px] rounded-lg border border-line bg-canvas px-2.5 text-xs font-semibold text-ink xl:block"
+            className="hidden h-9 max-w-[190px] rounded-lg border border-line bg-canvas px-2.5 text-xs font-semibold text-ink xl:block"
           >
             <option value="">All OneLGC Affiliates</option>
             {companies.map((c) => (
@@ -116,7 +116,7 @@ export function Header({
           </select>
         )}
         <div className="relative">
-          <div className="hidden h-11 w-[min(25vw,270px)] items-center gap-2 rounded-lg border border-line bg-canvas px-3 md:flex">
+          <div className="hidden h-9 w-[min(24vw,250px)] items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 md:flex">
             <Icon name="search" size={16} className="text-muted" />
             <input
               ref={searchRef}

@@ -12,7 +12,7 @@ import { Icon } from './components/ui/Icon'
 import { Logo } from './components/ui/Logo'
 import { Modal } from './components/ui/Modal'
 import { SummaryCards } from './components/ui/SummaryCards'
-import { card, danger, dangerSolid, field, primary, secondary } from './components/ui/styles'
+import { card, danger, dangerSolid, filterField, primary, secondary } from './components/ui/styles'
 import {
   attendanceSchema,
   columnLabels,
@@ -552,19 +552,19 @@ function HRISShell() {
           onSelectCompany={setSelectedCompanyId}
         />
 
-        <main className="mx-auto max-w-[1600px] px-4 pb-8 pt-5 sm:px-6 xl:px-7">
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-[27px] font-bold leading-tight tracking-[-.045em] sm:text-[30px]">
+        <main className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl font-bold leading-tight tracking-[-.03em] text-ink sm:text-2xl">
                   {page}
                 </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-semibold text-muted">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2 py-0.5 text-[11px] font-semibold text-muted">
                   <span className="size-1.5 rounded-full bg-brand" />{' '}
                   {dataLoading ? 'Syncing...' : 'Live database'}
                 </span>
               </div>
-              <p className="mt-1 text-sm text-muted">
+              <p className="mt-0.5 text-xs text-muted sm:text-sm">
                 {schema?.description ||
                   (page === 'Dashboard'
                     ? 'Your HR activity and workforce insights at a glance.'
@@ -582,7 +582,7 @@ function HRISShell() {
                 className={secondary}
                 onClick={() => setModal({ kind: 'events' })}
               >
-                <Icon name="calendar" size={17} className="text-brand" />
+                <Icon name="calendar" size={16} className="text-brand" />
                 {dateLabel(today, compactDate)}
               </button>
             ) : schema && canCreate(page) && page !== 'User Management' ? (
@@ -591,7 +591,7 @@ function HRISShell() {
                 className={primary}
                 onClick={() => setModal({ kind: 'form', module: page })}
               >
-                <Icon name="plus" size={17} />
+                <Icon name="plus" size={16} />
                 {headingActions[page] || `Add ${schema.singular}`}
               </button>
             ) : null}
@@ -757,14 +757,14 @@ function HRISShell() {
                       />
                     )}
                     <section className={`${card} overflow-hidden`}>
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-4">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <label className="flex h-11 w-full max-w-72 items-center gap-2 rounded-lg border border-line px-3 sm:w-64">
-                            <Icon name="search" size={16} className="text-muted" />
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas/40 px-3.5 py-2.5">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                          <label className="flex h-9 w-full min-w-[200px] max-w-xs items-center gap-2 rounded-lg border border-line bg-white px-2.5 transition-colors focus-within:border-brand-action hover:border-control sm:w-64">
+                            <Icon name="search" size={15} className="text-muted" />
                             <input
                               type="search"
                               aria-label={`Search ${page.toLowerCase()}`}
-                              className="min-w-0 flex-1 bg-transparent outline-none"
+                              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
                               placeholder={`Search ${page === 'Employees' ? 'employees' : 'records'}...`}
                               value={query}
                               onChange={(e) => {
@@ -776,7 +776,7 @@ function HRISShell() {
                           {['Employees', 'Positions', 'Attendance', 'Performance'].includes(page) &&
                             role !== 'Employee' && (
                               <select
-                                className={`${field} w-auto max-w-full`}
+                                className={filterField}
                                 aria-label="Filter by department"
                                 value={department}
                                 onChange={(e) => {
@@ -792,7 +792,7 @@ function HRISShell() {
                             )}
                           {statuses.length > 0 && (
                             <select
-                              className={`${field} w-auto`}
+                              className={filterField}
                               aria-label="Filter by status"
                               value={status}
                               onChange={(e) => {
@@ -810,7 +810,7 @@ function HRISShell() {
                             <input
                               type="date"
                               aria-label="Attendance date"
-                              className={`${field} w-auto`}
+                              className={filterField}
                               value={date}
                               onChange={(e) => {
                                 setDate(e.target.value)
@@ -823,7 +823,7 @@ function HRISShell() {
                             <input
                               type="month"
                               aria-label="Payroll period"
-                              className={`${field} w-auto`}
+                              className={filterField}
                               value={month}
                               onChange={(e) => {
                                 setMonth(e.target.value)
@@ -832,14 +832,14 @@ function HRISShell() {
                             />
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
                           {role === 'Super Admin' && selectedIds.length > 0 && (
                             <button
                               type="button"
                               className={danger}
                               onClick={() => setBulkConfirmOpen(true)}
                             >
-                              <Icon name="trash" size={15} /> Delete selected ({selectedIds.length})
+                              <Icon name="trash" size={14} /> Delete ({selectedIds.length})
                             </button>
                           )}
                           {role === 'Super Admin' && matching.length > 0 && (
@@ -848,7 +848,7 @@ function HRISShell() {
                               className={secondary}
                               onClick={() => exportTableCsv(page, schema.columns, matching)}
                             >
-                              <Icon name="download" size={15} /> Export CSV
+                              <Icon name="download" size={14} /> Export CSV
                             </button>
                           )}
                           {page === 'Attendance' && (
@@ -857,7 +857,7 @@ function HRISShell() {
                               className={secondary}
                               onClick={() => setModal({ kind: 'calendar' })}
                             >
-                              <Icon name="calendar" size={16} />
+                              <Icon name="calendar" size={15} />
                               Calendar
                             </button>
                           )}
@@ -867,7 +867,7 @@ function HRISShell() {
                               className={secondary}
                               onClick={() => setModal({ kind: 'vacancies' })}
                             >
-                              <Icon name="briefcase" size={16} />
+                              <Icon name="briefcase" size={15} />
                               Job vacancies
                             </button>
                           )}
@@ -899,46 +899,46 @@ function HRISShell() {
                         renderActions={
                           role === 'Super Admin' && moduleTableMap[page]
                             ? (r) => (
-                                <div className="inline-flex items-center justify-end gap-1">
+                                <div className="inline-flex items-center justify-end gap-0.5">
                                   <button
                                     type="button"
-                                    className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ink hover:bg-canvas"
+                                    className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-ink transition-colors hover:bg-neutral-soft"
                                     onClick={() => setModal({ kind: 'view', module: page, row: r })}
                                     aria-label={`View ${r.name || r.id}`}
                                   >
-                                    <Icon name="eye" size={14} /> View
+                                    <Icon name="eye" size={13} /> View
                                   </button>
                                   <button
                                     type="button"
-                                    className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ink hover:bg-canvas"
+                                    className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-ink transition-colors hover:bg-neutral-soft"
                                     onClick={() => setModal({ kind: 'form', module: page, row: r })}
                                     aria-label={`Edit ${r.name || r.id}`}
                                   >
-                                    <Icon name="edit" size={14} /> Edit
+                                    <Icon name="edit" size={13} /> Edit
                                   </button>
                                   {r.status === 'Archived' &&
                                     ['Employees', 'Departments', 'Positions', 'Training'].includes(page) && (
                                       <button
                                         type="button"
-                                        className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ink hover:bg-canvas"
+                                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-ink transition-colors hover:bg-neutral-soft"
                                         onClick={() =>
                                           setModal({ kind: 'confirm', module: page, row: r, action: 'Active' })
                                         }
                                         aria-label={`Restore ${r.name || r.id}`}
                                       >
-                                        <Icon name="restore" size={14} /> Restore
+                                        <Icon name="restore" size={13} /> Restore
                                       </button>
                                     )}
                                   <button
                                     type="button"
-                                    className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-brand-deep hover:bg-brand-soft"
+                                    className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-brand-deep transition-colors hover:bg-brand-soft"
                                     onClick={() => {
                                       setDeleteError('')
                                       setModal({ kind: 'delete', module: page, row: r })
                                     }}
                                     aria-label={`Delete ${r.name || r.id}`}
                                   >
-                                    <Icon name="trash" size={14} /> Delete
+                                    <Icon name="trash" size={13} /> Delete
                                   </button>
                                 </div>
                               )
@@ -954,8 +954,8 @@ function HRISShell() {
             />
           </Routes>
 
-          <footer className="mt-6 border-t border-line pt-4 text-sm text-muted">
-            HRIS-Linaheim · Connected to Supabase PostgreSQL & Row Level Security.
+          <footer className="mt-4 border-t border-line pt-3 text-xs text-muted">
+            HRIS-Linaheim · Connected to Supabase PostgreSQL &amp; Row Level Security.
           </footer>
         </main>
       </div>

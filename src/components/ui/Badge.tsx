@@ -18,7 +18,7 @@ export function Badge({ value }: { value: string }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${color}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${color}`}
     >
       {tone === 'default' ? (
         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
