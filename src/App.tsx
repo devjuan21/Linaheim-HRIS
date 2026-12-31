@@ -116,6 +116,10 @@ function HRISShell() {
 
   const searchRef = useRef<HTMLInputElement>(null)
   const headerRef = useRef<HTMLElement>(null)
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
+  const authUserRef = useRef(authUser)
+  authUserRef.current = authUser
 
   const loadWorkspace = useCallback(
     async (ctx: AuthUserContext, targetDate: string) => {
@@ -141,48 +145,54 @@ function HRISShell() {
     [],
   )
 
-  const syncAuth = useCallback(async () => {
+  const syncAuth = useCallback(async (showLoader = false) => {
     if (!isSupabaseConfigured) {
       setAuthLoading(false)
       setAuthUser(null)
       return
     }
-    setAuthLoading(true)
+    if (showLoader) setAuthLoading(true)
     setAuthError('')
     try {
       const ctx = await fetchCurrentUserContext()
       setAuthUser(ctx)
-      if (ctx) {
-        await loadWorkspace(ctx, date)
-      }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Authentication check failed.')
       setAuthUser(null)
     } finally {
-      setAuthLoading(false)
+      if (showLoader) setAuthLoading(false)
     }
-  }, [date, loadWorkspace])
+  }, [])
 
+  // Run initial session restoration once on mount and subscribe to auth state changes without route-change re-runs
   useEffect(() => {
-    void syncAuth()
+    void syncAuth(true)
     if (!supabase) return
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
-        navigate('/reset-password', { replace: true })
+        navigateRef.current('/reset-password', { replace: true })
         return
       }
-      void syncAuth()
+      if (event === 'SIGNED_OUT') {
+        setAuthUser(null)
+        setData(emptyWorkspaceData)
+        return
+      }
+      if (event === 'SIGNED_IN' && session?.user?.id !== authUserRef.current?.userId) {
+        void syncAuth(false)
+      }
     })
     return () => subscription.unsubscribe()
-  }, [syncAuth, navigate])
+  }, [syncAuth])
 
+  // Fetch workspace data when authenticated user changes or attendance date changes (without blocking shell)
   useEffect(() => {
     if (authUser) {
       void loadWorkspace(authUser, date)
     }
-  }, [authUser, date, loadWorkspace])
+  }, [authUser?.userId, date, loadWorkspace])
 
   useEffect(() => {
     const keyboard = (e: KeyboardEvent) => {
