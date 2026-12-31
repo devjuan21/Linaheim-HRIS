@@ -93,9 +93,29 @@ export function Header({
           <Icon name="panel" />
         </button>
         <span className="hidden h-5 w-px bg-line sm:inline" />
-        <span className="hidden pl-1 text-muted md:inline">Workspace</span>
+        <button
+          type="button"
+          onClick={() => go('Dashboard')}
+          className="hidden rounded px-1 py-0.5 text-muted transition-colors hover:bg-canvas hover:text-brand-action md:inline"
+        >
+          Workspace
+        </button>
         <Icon name="right" size={13} className="hidden text-muted md:block" />
-        <span className="hidden min-w-0 truncate font-semibold sm:block">{page}</span>
+        {page === 'Employee Details' ? (
+          <>
+            <button
+              type="button"
+              onClick={() => go('Employees')}
+              className="hidden rounded px-1 py-0.5 text-muted transition-colors hover:bg-canvas hover:text-brand-action sm:inline"
+            >
+              Employees
+            </button>
+            <Icon name="right" size={13} className="hidden text-muted sm:block" />
+            <span className="hidden min-w-0 truncate font-semibold sm:block">Profile</span>
+          </>
+        ) : (
+          <span className="hidden min-w-0 truncate font-semibold sm:block">{page}</span>
+        )}
         <span className="font-bold tracking-tight sm:hidden">HRIS-Linaheim</span>
       </div>
 

@@ -38,6 +38,7 @@ export function UserManagementPage({
   const [tab, setTab] = useState<'accounts' | 'permissions'>('accounts')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [sort, setSort] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null)
   const [pageOffset, setPageOffset] = useState(0)
   const PAGE_SIZE = 10
   const [rolesList, setRolesList] = useState<RoleRow[]>([])
@@ -102,9 +103,29 @@ export function UserManagementPage({
           .includes(query.toLowerCase())),
   )
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const sorted = sort
+    ? [...filtered].sort((a, b) => {
+        const va = String(a[sort.key] || '')
+        const vb = String(b[sort.key] || '')
+        const cmp = va.localeCompare(vb, undefined, { numeric: true })
+        return sort.direction === 'asc' ? cmp : -cmp
+      })
+    : filtered
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
   const safeOffset = Math.min(pageOffset, totalPages - 1)
-  const pagedAccounts = filtered.slice(safeOffset * PAGE_SIZE, (safeOffset + 1) * PAGE_SIZE)
+  const pagedAccounts = sorted.slice(safeOffset * PAGE_SIZE, (safeOffset + 1) * PAGE_SIZE)
+
+  function handleSort(key: string) {
+    setPageOffset(0)
+    setSort((prev) =>
+      prev?.key === key
+        ? prev.direction === 'asc'
+          ? { key, direction: 'desc' }
+          : null
+        : { key, direction: 'asc' },
+    )
+  }
 
   const assignableRoles = rolesList.filter((r) => isSuperAdmin || !r.is_privileged)
 
@@ -273,43 +294,86 @@ export function UserManagementPage({
               <table className="w-full border-collapse text-left text-sm">
                 <thead className="border-b border-line bg-canvas text-xs text-muted">
                   <tr>
-                    <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Full Name</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Email</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Role</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Company</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Account Status</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Created Date</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Last Sign In</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5 text-right font-semibold">Actions</th>
+                    {[
+                      ['name', 'Full Name'],
+                      ['email', 'Email'],
+                      ['role', 'Role'],
+                      ['company', 'Company'],
+                      ['status', 'Account Status'],
+                      ['created_at', 'Created Date'],
+                      ['last_login_at', 'Last Sign In'],
+                    ].map(([key, label]) => {
+                      const active = sort?.key === key
+                      return (
+                        <th key={key} scope="col" className="whitespace-nowrap px-3.5 py-2.5 font-semibold">
+                          <button
+                            type="button"
+                            onClick={() => handleSort(key)}
+                            className={`inline-flex items-center gap-1 rounded py-0.5 text-left font-semibold transition-colors hover:text-ink ${
+                              active ? 'text-brand-deep' : 'text-muted'
+                            }`}
+                          >
+                            <span>{label}</span>
+                            <Icon
+                              name="sort"
+                              size={12}
+                              className={active ? 'text-brand-action' : 'opacity-40'}
+                            />
+                          </button>
+                        </th>
+                      )
+                    })}
+                    <th scope="col" className="whitespace-nowrap px-3.5 py-2.5 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {pagedAccounts.map((acc) => {
                     const isSelf = acc.id === currentUserId
                     return (
-                      <tr key={acc.id} className="transition-colors hover:bg-canvas/70">
+                      <tr
+                        key={acc.id}
+                        tabIndex={0}
+                        onClick={() => setViewUser(acc)}
+                        onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) return
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            setViewUser(acc)
+                          }
+                        }}
+                        className="group cursor-pointer transition-colors hover:bg-brand-soft/45 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-action"
+                      >
                         <td className="px-3.5 py-2">
                           <div className="flex items-center gap-2">
                             <Avatar name={acc.name} small />
                             <div>
-                              <strong className="text-ink">{acc.name}</strong>
+                              <strong className="text-ink transition-colors group-hover:text-brand-deep group-hover:underline decoration-brand-line underline-offset-2">
+                                {acc.name}
+                              </strong>
                               {isSelf && <span className="ml-1.5 text-xs text-muted">(You)</span>}
                             </div>
                           </div>
                         </td>
                         <td className="px-3.5 py-2 text-muted">{acc.email}</td>
-                        <td className="px-3.5 py-2 font-medium text-ink">{acc.role}</td>
+                        <td className="px-3.5 py-2">
+                          <span className="inline-flex items-center rounded-md border border-line bg-canvas px-2 py-0.5 text-xs font-semibold text-ink">
+                            {acc.role}
+                          </span>
+                        </td>
                         <td className="px-3.5 py-2 text-muted">{acc.company || 'All OneLGC'}</td>
                         <td className="px-3.5 py-2">
                           <Badge value={acc.status} />
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2 text-xs text-muted">
+                        <td className="whitespace-nowrap px-3.5 py-2 text-xs text-muted tabular-nums">
                           {acc.created_at ? dateLabel(acc.created_at.slice(0, 10)) : '—'}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2 text-xs text-muted">
+                        <td className="whitespace-nowrap px-3.5 py-2 text-xs text-muted tabular-nums">
                           {acc.last_login_at ? dateLabel(acc.last_login_at.slice(0, 10)) : 'Never'}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2 text-right">
+                        <td
+                          className="whitespace-nowrap px-3.5 py-2 text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <div className="inline-flex items-center justify-end gap-0.5">
                             <button
                               type="button"

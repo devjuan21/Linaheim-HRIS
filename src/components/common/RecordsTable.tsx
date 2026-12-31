@@ -92,9 +92,21 @@ export function RecordsTable({
           </thead>
           <tbody className="divide-y divide-line">
             {pageRows.map((r) => (
-              <tr key={r.id} className="transition-colors hover:bg-canvas/70">
+              <tr
+                key={r.id}
+                tabIndex={0}
+                onClick={() => open(r)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    open(r)
+                  }
+                }}
+                className="group cursor-pointer transition-colors hover:bg-brand-soft/45 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-action"
+              >
                 {selectable && (
-                  <td className="w-9 px-3.5 py-2">
+                  <td className="w-9 px-3.5 py-2" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
                       aria-label={`Select ${r.name || r.id}`}
@@ -109,7 +121,10 @@ export function RecordsTable({
                     {cell(r, k, module)}
                   </td>
                 ))}
-                <td className="whitespace-nowrap px-3.5 py-2 text-right">
+                <td
+                  className="whitespace-nowrap px-3.5 py-2 text-right"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   {renderActions ? (
                     renderActions(r)
                   ) : (

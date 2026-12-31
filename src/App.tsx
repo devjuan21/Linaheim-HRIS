@@ -448,7 +448,9 @@ function HRISShell() {
             photo={employee?.photo}
           />
           <div>
-            <div className="font-semibold text-ink">{label}</div>
+            <div className="font-semibold text-ink transition-colors group-hover:text-brand-deep group-hover:underline decoration-brand-line underline-offset-2">
+              {label}
+            </div>
             <div className="text-sm text-muted">
               {employee?.employee_number || employee?.id?.slice(0, 8) || 'Employee'}
             </div>
@@ -880,7 +882,11 @@ function HRISShell() {
                         sort={sort}
                         onSort={handleSort}
                         cell={cell}
-                        open={(row) => setModal({ kind: 'view', module: page, row })}
+                        open={(row) =>
+                          page === 'Employees'
+                            ? navigate(`/employees/${row.id}`)
+                            : setModal({ kind: 'view', module: page, row })
+                        }
                         selectedIds={role === 'Super Admin' && moduleTableMap[page] ? selectedIds : undefined}
                         onToggleSelect={(id) =>
                           setSelectedIds((prev) =>
