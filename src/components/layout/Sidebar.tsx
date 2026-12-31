@@ -146,7 +146,7 @@ export function Sidebar({
                 className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-canvas"
                 onClick={signOut}
               >
-                <Icon name="logout" size={16} /> Switch demo role / sign out
+                <Icon name="logout" size={16} /> Sign out
               </button>
             </div>
           )}

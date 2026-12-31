@@ -36,6 +36,7 @@ import { LoginPage } from './pages/LoginPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { SuperAdminControlCenterPage } from './pages/SuperAdminControlCenterPage'
 import { UserManagementPage } from './pages/UserManagementPage'
 import { defaultRouteForRole, fetchCurrentUserContext, signOutUser } from './services/authService'
 import {
@@ -51,6 +52,12 @@ import {
   saveUserPreferences,
   updateAccountStatus,
 } from './services/hrisService'
+import {
+  archiveOrRestoreRecord,
+  fetchCompanies,
+  saveTrainingProgram,
+  type CompanyRow,
+} from './services/superAdminService'
 import type { AuthUserContext, ModalState, Preferences, Role, Row, SortConfig } from './types/hris'
 
 const compactDate = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' } as const
@@ -76,6 +83,8 @@ function HRISShell() {
   const [dataLoading, setDataLoading] = useState(false)
   const [dataError, setDataError] = useState('')
   const [data, setData] = useState<Record<string, Row[]>>(emptyWorkspaceData)
+  const [companies, setCompanies] = useState<CompanyRow[]>([])
+  const [selectedCompanyId, setSelectedCompanyId] = useState('')
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
 
@@ -103,14 +112,16 @@ function HRISShell() {
       setDataLoading(true)
       setDataError('')
       try {
-        const [workspaceData, annList, notifList] = await Promise.all([
+        const [workspaceData, annList, notifList, companyList] = await Promise.all([
           fetchAllWorkspaceData(targetDate),
           fetchAnnouncements().catch(() => []),
           fetchNotifications(ctx.userId).catch(() => []),
+          fetchCompanies().catch(() => []),
         ])
         setData(workspaceData)
         setAnnouncements(annList)
         setUnreadCount(notifList.filter((n) => !n.is_read).length)
+        setCompanies(companyList)
       } catch (err) {
         setDataError(err instanceof Error ? err.message : 'Failed to load workspace data from Supabase.')
       } finally {
@@ -211,11 +222,13 @@ function HRISShell() {
 
   const adminHR = ['Super Admin', 'HR Admin', 'HR Staff'].includes(role)
   const payrollAuthorized = ['Super Admin', 'Payroll Admin'].includes(role)
-  const scoped = data.Employees
+  const scopedByCompany = <T extends Row>(rows: T[]): T[] =>
+    selectedCompanyId ? rows.filter((r) => !r.company_id || r.company_id === selectedCompanyId) : rows
+  const scoped = scopedByCompany(data.Employees)
   const workforce = scoped.filter((e) => !['Archived', 'Inactive'].includes(e.status))
-  const depts = data.Departments.filter((d) => d.status !== 'Archived')
+  const depts = scopedByCompany(data.Departments).filter((d) => d.status !== 'Archived')
   const person = (id: string) => data.Employees.find((e) => e.id === id)
-  const leaves = data['Leave Management']
+  const leaves = scopedByCompany(data['Leave Management'])
   const pending = leaves.filter((r) => r.status === 'Pending').length
 
   const canEdit = (module: string) => {
@@ -337,6 +350,8 @@ function HRISShell() {
         await savePositionRecord(form, depts, isNew)
       } else if (module === 'Employees') {
         await saveEmployeeRecord(form, depts, data.Positions, isNew)
+      } else if (module === 'Training') {
+        await saveTrainingProgram(form, isNew)
       } else if (module === 'Leave Management' && isNew) {
         await createLeaveRequest({
           employeeId: form.employee,
@@ -367,12 +382,14 @@ function HRISShell() {
         await processLeaveDecision(modal.row.id, modal.action)
       } else if (targetModule === 'User Management' && (modal.action === 'Active' || modal.action === 'Inactive')) {
         await updateAccountStatus(modal.row.id, modal.action)
-      } else if (targetModule === 'Employees' && modal.action === 'Archived') {
-        await saveEmployeeRecord({ ...modal.row, status: 'Archived' }, depts, data.Positions, false)
-      } else if (targetModule === 'Departments' && modal.action === 'Archived') {
-        await saveDepartmentRecord({ ...modal.row, status: 'Archived' }, false)
-      } else if (targetModule === 'Positions' && modal.action === 'Archived') {
-        await savePositionRecord({ ...modal.row, status: 'Archived' }, depts, false)
+      } else if (targetModule === 'Employees' && (modal.action === 'Archived' || modal.action === 'Active')) {
+        await archiveOrRestoreRecord('employees', modal.row.id, modal.action === 'Archived')
+      } else if (targetModule === 'Departments' && (modal.action === 'Archived' || modal.action === 'Active')) {
+        await archiveOrRestoreRecord('departments', modal.row.id, modal.action === 'Archived')
+      } else if (targetModule === 'Positions' && (modal.action === 'Archived' || modal.action === 'Active')) {
+        await archiveOrRestoreRecord('positions', modal.row.id, modal.action === 'Archived')
+      } else if (targetModule === 'Training' && (modal.action === 'Archived' || modal.action === 'Active')) {
+        await archiveOrRestoreRecord('training_programs', modal.row.id, modal.action === 'Archived')
       }
       setModal(null)
       say('Record updated in Supabase.')
@@ -494,6 +511,9 @@ function HRISShell() {
           go={go}
           openHelp={() => setModal({ kind: 'help' })}
           signOut={() => void signOut()}
+          companies={companies.filter((c) => c.status !== 'Archived')}
+          selectedCompanyId={selectedCompanyId}
+          onSelectCompany={setSelectedCompanyId}
         />
 
         <main className="mx-auto max-w-[1600px] px-4 pb-8 pt-5 sm:px-6 xl:px-7">
@@ -592,6 +612,24 @@ function HRISShell() {
                   attendanceRows={attendanceRows}
                   payroll={payrollAuthorized ? data.Payroll : null}
                 />
+              }
+            />
+            <Route
+              path="/control-center"
+              element={
+                role === 'Super Admin' ? (
+                  <SuperAdminControlCenterPage
+                    companies={companies}
+                    employees={data.Employees}
+                    departments={data.Departments}
+                    positions={data.Positions}
+                    accounts={data['User Management']}
+                    onRefresh={() => loadWorkspace(authUser, date)}
+                    say={say}
+                  />
+                ) : (
+                  <Navigate to="/dashboard" replace />
+                )
               }
             />
             <Route
@@ -960,14 +998,19 @@ function HRISShell() {
                 </button>
               )}
             {canEdit(modalModule) &&
-              ['Employees', 'Departments', 'Positions'].includes(modalModule) &&
-              modalRow.status !== 'Archived' && (
+              ['Employees', 'Departments', 'Positions', 'Training'].includes(modalModule) && (
                 <button
                   type="button"
-                  className={danger}
-                  onClick={() => setModal({ ...modal, kind: 'confirm', action: 'Archived' })}
+                  className={modalRow.status === 'Archived' ? secondary : danger}
+                  onClick={() =>
+                    setModal({
+                      ...modal,
+                      kind: 'confirm',
+                      action: modalRow.status === 'Archived' ? 'Active' : 'Archived',
+                    })
+                  }
                 >
-                  Archive
+                  {modalRow.status === 'Archived' ? 'Restore' : 'Archive'}
                 </button>
               )}
             {modalModule === 'User Management' &&

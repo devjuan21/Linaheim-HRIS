@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import type { CompanyRow } from '../../services/superAdminService'
 import type { Preferences, Role } from '../../types/hris'
 import { Avatar } from '../ui/Avatar'
 import { Icon } from '../ui/Icon'
@@ -33,6 +34,9 @@ type HeaderProps = {
   go: (page: string) => void
   openHelp: () => void
   signOut: () => void
+  companies: CompanyRow[]
+  selectedCompanyId: string
+  onSelectCompany: (id: string) => void
 }
 
 const panel = 'absolute z-30 rounded-xl border border-line bg-white p-1.5 shadow-lg'
@@ -60,6 +64,9 @@ export function Header({
   go,
   openHelp,
   signOut,
+  companies,
+  selectedCompanyId,
+  onSelectCompany,
 }: HeaderProps) {
   return (
     <header
@@ -93,6 +100,21 @@ export function Header({
       </div>
 
       <div className="flex min-w-0 items-center gap-0.5 sm:gap-1.5">
+        {companies.length > 0 && (
+          <select
+            aria-label="Affiliate company scope"
+            value={selectedCompanyId}
+            onChange={(e) => onSelectCompany(e.target.value)}
+            className="hidden h-10 max-w-[190px] rounded-lg border border-line bg-canvas px-2.5 text-xs font-semibold text-ink xl:block"
+          >
+            <option value="">All OneLGC Affiliates</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="relative">
           <div className="hidden h-11 w-[min(25vw,270px)] items-center gap-2 rounded-lg border border-line bg-canvas px-3 md:flex">
             <Icon name="search" size={16} className="text-muted" />
@@ -109,9 +131,6 @@ export function Header({
                 setPopover('search')
               }}
             />
-            <kbd className="hidden rounded border border-line bg-white px-1.5 py-0.5 text-xs text-muted xl:inline">
-              ⌘ K
-            </kbd>
           </div>
           <button
             type="button"
@@ -241,7 +260,7 @@ export function Header({
                 className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-canvas"
                 onClick={signOut}
               >
-                <Icon name="logout" size={16} /> Switch demo role / sign out
+                <Icon name="logout" size={16} /> Sign out
               </button>
             </div>
           )}

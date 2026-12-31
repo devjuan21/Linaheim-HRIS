@@ -10,6 +10,7 @@ export const HRIS_MODULES = [
   'Payroll',
   'Recruitment',
   'Performance',
+  'Training',
   'User Management',
 ] as const
 
@@ -25,17 +26,18 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
     payrollRes,
     appRes,
     perfRes,
+    trainRes,
     userRes,
   ] = await Promise.all([
     sb
       .from('employees')
       .select(
-        'id, employee_number, full_name, first_name, middle_name, last_name, work_email, phone, hire_date, employment_status, photo_path, notes, department_id, position_id, departments!employees_department_id_fkey(name), positions(title)',
+        'id, employee_number, full_name, first_name, middle_name, last_name, work_email, phone, hire_date, employment_status, photo_path, notes, company_id, department_id, position_id, departments!employees_department_id_fkey(name), positions(title)',
       )
       .order('hire_date', { ascending: false }),
     sb
       .from('departments')
-      .select('id, code, name, description, status, head_employee_id, employees!fk_departments_head_employee(full_name)')
+      .select('id, code, name, description, status, company_id, head_employee_id, employees!fk_departments_head_employee(full_name)')
       .order('name'),
     sb
       .from('positions')
@@ -43,16 +45,16 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
       .order('title'),
     sb
       .from('attendance_records')
-      .select('id, employee_id, attendance_date, time_in, time_out, total_working_minutes, overtime_minutes, status, remarks')
+      .select('id, employee_id, company_id, attendance_date, time_in, time_out, total_working_minutes, overtime_minutes, status, remarks')
       .eq('attendance_date', attendanceDate),
     sb
       .from('leave_requests')
-      .select('id, employee_id, start_date, end_date, total_days, reason, status, leave_types(name)')
+      .select('id, employee_id, company_id, start_date, end_date, total_days, reason, status, leave_types(name)')
       .order('created_at', { ascending: false }),
     sb
       .from('payroll_run_employees')
       .select(
-        'id, employee_id, basic_salary, allowances_total, overtime_pay, bonuses_total, other_earnings_total, tax_deductions, statutory_deductions, other_deductions, net_pay, status, payroll_periods(code, name)',
+        'id, employee_id, basic_salary, allowances_total, overtime_pay, bonuses_total, other_earnings_total, tax_deductions, statutory_deductions, other_deductions, net_pay, status, payroll_periods(code, name, company_id)',
       )
       .order('created_at', { ascending: false }),
     sb
@@ -62,6 +64,10 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
     sb
       .from('performance_reviews')
       .select('id, employee_id, period_label, overall_rating, remarks, status')
+      .order('created_at', { ascending: false }),
+    sb
+      .from('training_programs')
+      .select('id, code, title, provider, start_date, end_date, description, status, company_id')
       .order('created_at', { ascending: false }),
     sb
       .from('profiles')
@@ -81,6 +87,7 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
     name: e.full_name || `${e.first_name} ${e.last_name}`,
     department: unwrapName(e.departments, 'name'),
     department_id: e.department_id || '',
+    company_id: e.company_id || '',
     position: unwrapName(e.positions, 'title'),
     position_id: e.position_id || '',
     status: e.employment_status || 'Active',
@@ -95,6 +102,7 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
     id: d.id,
     code: d.code || '',
     name: d.name || '',
+    company_id: d.company_id || '',
     head: unwrapName(d.employees, 'full_name') || 'Unassigned',
     description: d.description || '',
     status: d.status || 'Active',
@@ -178,6 +186,18 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
     status: r.status,
   }))
 
+  const Training: Row[] = (trainRes.data || []).map((t) => ({
+    id: t.id,
+    code: t.code || '',
+    name: t.title,
+    provider: t.provider || '',
+    start: t.start_date || '',
+    end: t.end_date || '',
+    description: t.description || '',
+    company_id: t.company_id || '',
+    status: t.status,
+  }))
+
   const userManagement: Row[] = (userRes.data || []).map((u) => {
     const roleList = Array.isArray(u.user_roles) ? u.user_roles : []
     const firstRole = roleList[0]?.roles as { name?: string } | undefined
@@ -199,6 +219,7 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
     Payroll,
     Recruitment,
     Performance,
+    Training,
     'User Management': userManagement,
   }
 }

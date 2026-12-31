@@ -62,16 +62,18 @@ export const emptyWorkspaceData: Record<string, Row[]> = {
   Payroll: [],
   Recruitment: [],
   Performance: [],
+  Training: [],
   'User Management': [],
 }
 
 export const navGroups = [
   ['WORKSPACE', 'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance', 'Leave Management', 'Payroll'],
-  ['TALENT', 'Recruitment', 'Performance', 'Reports'],
-  ['ADMINISTRATION', 'User Management', 'Settings'],
+  ['TALENT', 'Recruitment', 'Performance', 'Training', 'Reports'],
+  ['ADMINISTRATION', 'Control Center', 'User Management', 'Settings'],
 ]
 
 export const moduleRoutes: Record<string, string> = {
+  'Control Center': '/control-center',
   Dashboard: '/dashboard',
   Employees: '/employees',
   Departments: '/departments',
@@ -81,6 +83,7 @@ export const moduleRoutes: Record<string, string> = {
   Payroll: '/payroll',
   Recruitment: '/recruitment',
   Performance: '/performance',
+  Training: '/training',
   Reports: '/reports',
   'User Management': '/user-management',
   Settings: '/settings',
@@ -94,20 +97,20 @@ export const rolePages: Record<Role, string[]> = {
   'Super Admin': navGroups.flatMap((g) => g.slice(1)),
   'HR Admin': [
     'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
-    'Leave Management', 'Recruitment', 'Performance', 'Reports', 'Settings',
+    'Leave Management', 'Recruitment', 'Performance', 'Training', 'Reports', 'Settings',
   ],
   'HR Staff': [
     'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
-    'Leave Management', 'Recruitment', 'Settings',
+    'Leave Management', 'Recruitment', 'Training', 'Settings',
   ],
   'Payroll Admin': [
     'Dashboard', 'Employees', 'Attendance', 'Payroll', 'Reports', 'Settings',
   ],
   'Department Manager': [
     'Dashboard', 'Employees', 'Departments', 'Positions', 'Attendance',
-    'Leave Management', 'Performance', 'Reports', 'Settings',
+    'Leave Management', 'Performance', 'Training', 'Reports', 'Settings',
   ],
-  Employee: ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Payroll', 'Settings'],
+  Employee: ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Payroll', 'Training', 'Settings'],
 }
 
 export const schemas: Record<string, ModuleSchema> = {
@@ -195,6 +198,19 @@ export const schemas: Record<string, ModuleSchema> = {
     ],
     columns: ['employee', 'period', 'rating', 'remarks', 'status'],
   },
+  Training: {
+    singular: 'training program',
+    description: 'Manage training programs, schedules, and employee development.',
+    fields: [
+      ['name', 'Program title'],
+      ['provider', 'Training provider', 'text', true],
+      ['start', 'Start date', 'date', true],
+      ['end', 'End date', 'date', true],
+      ['description', 'Description', 'textarea', true],
+      ['status', 'Status', ['Active', 'Inactive', 'Archived']],
+    ],
+    columns: ['name', 'provider', 'start', 'end', 'status'],
+  },
   'User Management': {
     singular: 'account',
     description: 'Manage user accounts, assigned roles, and access permissions.',
@@ -245,4 +261,5 @@ export const columnLabels: Record<string, string> = {
   clockIn: 'Clock-in',
   clockOut: 'Clock-out',
   hours: 'Working hours',
+  provider: 'Provider',
 }

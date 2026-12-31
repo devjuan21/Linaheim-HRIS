@@ -11,6 +11,8 @@ import {
   ChevronRight,
   Clock,
   Download,
+  FileText,
+  GraduationCap,
   HelpCircle,
   Inbox,
   LayoutGrid,
@@ -20,9 +22,11 @@ import {
   MoreHorizontal,
   PanelLeft,
   Plus,
+  RotateCcw,
   Search,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   TrendingUp,
   UserPlus,
@@ -65,11 +69,16 @@ const iconMap = {
   inbox: Inbox,
   spark: Sparkles,
   sort: ArrowDownUp,
+  training: GraduationCap,
+  control: SlidersHorizontal,
+  restore: RotateCcw,
+  document: FileText,
 } as const
 
 export type IconName = keyof typeof iconMap
 
 export const navIcons: Record<string, IconName> = {
+  'Control Center': 'control',
   Dashboard: 'grid',
   Employees: 'users',
   Departments: 'building',
@@ -79,6 +88,7 @@ export const navIcons: Record<string, IconName> = {
   Payroll: 'wallet',
   Recruitment: 'recruit',
   Performance: 'trend',
+  Training: 'training',
   Reports: 'chart',
   'User Management': 'shield',
   Settings: 'settings',

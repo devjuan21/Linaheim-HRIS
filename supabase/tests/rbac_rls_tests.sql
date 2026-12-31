@@ -77,4 +77,32 @@ BEGIN
   END;
 END $$;
 
+-- 5. Verify audit_logs immutability trigger blocks UPDATE/DELETE
+DO $$
+DECLARE
+  v_log_id UUID;
+BEGIN
+  INSERT INTO public.audit_logs (action, table_name, module)
+  VALUES ('INSERT', 'test_table', 'System')
+  RETURNING id INTO v_log_id;
+
+  BEGIN
+    UPDATE public.audit_logs SET reason = 'tampered' WHERE id = v_log_id;
+    RAISE EXCEPTION 'audit_logs UPDATE should have been rejected';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE '%immutable%' THEN
+      RAISE EXCEPTION 'Unexpected error on audit_logs UPDATE: %', SQLERRM;
+    END IF;
+  END;
+
+  BEGIN
+    DELETE FROM public.audit_logs WHERE id = v_log_id;
+    RAISE EXCEPTION 'audit_logs DELETE should have been rejected';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE '%immutable%' THEN
+      RAISE EXCEPTION 'Unexpected error on audit_logs DELETE: %', SQLERRM;
+    END IF;
+  END;
+END $$;
+
 ROLLBACK;
