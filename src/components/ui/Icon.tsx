@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Clock,
   Download,
+  Eye,
   FileText,
   GraduationCap,
   HelpCircle,
@@ -21,6 +22,7 @@ import {
   Minus,
   MoreHorizontal,
   PanelLeft,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
@@ -28,6 +30,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   TrendingUp,
   UserPlus,
   Users,
@@ -73,6 +76,9 @@ const iconMap = {
   control: SlidersHorizontal,
   restore: RotateCcw,
   document: FileText,
+  eye: Eye,
+  edit: Pencil,
+  trash: Trash2,
 } as const
 
 export type IconName = keyof typeof iconMap

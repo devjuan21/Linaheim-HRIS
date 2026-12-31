@@ -285,6 +285,15 @@ export async function saveDepartmentRecord(row: Row, isNew: boolean) {
   if (error) throw error
 }
 
+export async function deleteDepartmentRecord(departmentId: string, reason?: string) {
+  const sb = requireSupabase()
+  const { error } = await sb.rpc('admin_delete_department', {
+    p_department_id: departmentId,
+    p_reason: reason || 'Deleted by Super Admin',
+  })
+  if (error) throw error
+}
+
 export async function savePositionRecord(row: Row, departments: Row[], isNew: boolean) {
   const sb = requireSupabase()
   const dept = departments.find((d) => d.name === row.department)

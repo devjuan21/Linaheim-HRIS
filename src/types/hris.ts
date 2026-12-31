@@ -29,7 +29,7 @@ export type ModuleSchema = {
 }
 
 export type ModalState = {
-  kind: 'view' | 'form' | 'confirm' | 'events' | 'help' | 'calendar' | 'vacancies'
+  kind: 'view' | 'form' | 'confirm' | 'delete' | 'events' | 'help' | 'calendar' | 'vacancies'
   module?: string
   row?: Row
   action?: string

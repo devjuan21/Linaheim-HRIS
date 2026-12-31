@@ -17,6 +17,7 @@ type RecordsTableProps = {
   onSort: (key: string) => void
   cell: (r: Row, k: string, m: string) => ReactNode
   open: (r: Row) => void
+  renderActions?: (r: Row) => ReactNode
 }
 
 export function RecordsTable({
@@ -29,6 +30,7 @@ export function RecordsTable({
   onSort,
   cell,
   open,
+  renderActions,
 }: RecordsTableProps) {
   if (!rows.length) return <Empty />
 
@@ -75,15 +77,19 @@ export function RecordsTable({
                     {cell(r, k, module)}
                   </td>
                 ))}
-                <td className="px-3 text-right">
-                  <button
-                    type="button"
-                    className={ghost}
-                    onClick={() => open(r)}
-                    aria-label={`View ${r.name || r.id}`}
-                  >
-                    View <Icon name="right" size={15} />
-                  </button>
+                <td className="px-3 text-right whitespace-nowrap">
+                  {renderActions ? (
+                    renderActions(r)
+                  ) : (
+                    <button
+                      type="button"
+                      className={ghost}
+                      onClick={() => open(r)}
+                      aria-label={`View ${r.name || r.id}`}
+                    >
+                      View <Icon name="right" size={15} />
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}

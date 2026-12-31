@@ -41,6 +41,7 @@ import { UserManagementPage } from './pages/UserManagementPage'
 import { defaultRouteForRole, fetchCurrentUserContext, signOutUser } from './services/authService'
 import {
   createLeaveRequest,
+  deleteDepartmentRecord,
   fetchAllWorkspaceData,
   fetchAnnouncements,
   fetchNotifications,
@@ -100,6 +101,8 @@ function HRISShell() {
   const [date, setDate] = useState(today)
   const [month, setMonth] = useState(period)
   const [modal, setModal] = useState<ModalState | null>(null)
+  const [deleteError, setDeleteError] = useState('')
+  const [deleting, setDeleting] = useState(false)
   const [toast, setToast] = useState('')
   const [readNotices, setReadNotices] = useState(false)
   const [prefs, setPrefs] = useState<Preferences>({ name: 'HRIS-Linaheim', email: true, weekly: false })
@@ -827,6 +830,41 @@ function HRISShell() {
                         onSort={handleSort}
                         cell={cell}
                         open={(row) => setModal({ kind: 'view', module: page, row })}
+                        renderActions={
+                          page === 'Departments' && role === 'Super Admin'
+                            ? (r) => (
+                                <div className="inline-flex items-center justify-end gap-1">
+                                  <button
+                                    type="button"
+                                    className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ink hover:bg-canvas"
+                                    onClick={() => setModal({ kind: 'view', module: page, row: r })}
+                                    aria-label={`View ${r.name}`}
+                                  >
+                                    <Icon name="eye" size={14} /> View
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ink hover:bg-canvas"
+                                    onClick={() => setModal({ kind: 'form', module: page, row: r })}
+                                    aria-label={`Edit ${r.name}`}
+                                  >
+                                    <Icon name="edit" size={14} /> Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-brand-deep hover:bg-brand-soft"
+                                    onClick={() => {
+                                      setDeleteError('')
+                                      setModal({ kind: 'delete', module: page, row: r })
+                                    }}
+                                    aria-label={`Delete ${r.name}`}
+                                  >
+                                    <Icon name="trash" size={14} /> Delete
+                                  </button>
+                                </div>
+                              )
+                            : undefined
+                        }
                       />
                     </section>
                   </>
@@ -863,6 +901,23 @@ function HRISShell() {
             cancel={() => setModal(null)}
             month={month}
           />
+          {modalModule === 'Departments' && modalRow && role === 'Super Admin' && (
+            <div className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-4">
+              <span className="text-xs text-muted">
+                Restricted Super Admin action
+              </span>
+              <button
+                type="button"
+                className={danger}
+                onClick={() => {
+                  setDeleteError('')
+                  setModal({ kind: 'delete', module: 'Departments', row: modalRow })
+                }}
+              >
+                <Icon name="trash" size={15} /> Delete Department
+              </button>
+            </div>
+          )}
         </Modal>
       )}
 
@@ -1054,6 +1109,91 @@ function HRISShell() {
               onClick={() => void handleConfirmAction()}
             >
               Confirm change
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {modal?.kind === 'delete' && modalRow && modalModule === 'Departments' && (
+        <Modal
+          title="Delete Department?"
+          close={() => {
+            setDeleteError('')
+            setModal(null)
+          }}
+        >
+          <p className="text-ink">
+            Are you sure you want to delete <strong>{modalRow.name}</strong>? This action will
+            affect the department&apos;s organizational records.
+          </p>
+
+          {deleteError && (
+            <div
+              role="alert"
+              className="mt-4 space-y-3 rounded-lg border border-brand-line bg-brand-soft p-3 text-sm text-brand-deep"
+            >
+              <p>{deleteError}</p>
+              {modalRow.status !== 'Archived' && (
+                <button
+                  type="button"
+                  className={secondary}
+                  onClick={async () => {
+                    try {
+                      await archiveOrRestoreRecord(
+                        'departments',
+                        modalRow.id,
+                        true,
+                        'Archived instead of delete due to dependent records',
+                      )
+                      setDeleteError('')
+                      setModal(null)
+                      say(`Department "${modalRow.name}" archived.`)
+                      await loadWorkspace(authUser, date)
+                    } catch (err) {
+                      setDeleteError(err instanceof Error ? err.message : 'Unable to archive department.')
+                    }
+                  }}
+                >
+                  Archive Department Instead
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              className={secondary}
+              disabled={deleting}
+              onClick={() => {
+                setDeleteError('')
+                setModal(null)
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={dangerSolid}
+              disabled={deleting}
+              onClick={async () => {
+                setDeleteError('')
+                setDeleting(true)
+                try {
+                  await deleteDepartmentRecord(modalRow.id)
+                  setModal(null)
+                  say(`Department "${modalRow.name}" deleted.`)
+                  await loadWorkspace(authUser, date)
+                } catch (err) {
+                  setDeleteError(
+                    err instanceof Error ? err.message : 'Unable to delete department.',
+                  )
+                } finally {
+                  setDeleting(false)
+                }
+              }}
+            >
+              {deleting ? 'Deleting...' : 'Delete Department'}
             </button>
           </div>
         </Modal>
