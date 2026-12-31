@@ -50,7 +50,7 @@ export function LoginPage({
   }
 
   return (
-    <main className="grid min-h-dvh bg-white md:grid-cols-[1fr_1fr]">
+    <main className="grid min-h-dvh bg-surface md:grid-cols-[1fr_1fr]">
       <div className="grid content-center justify-items-center px-5 py-12">
         <div className="w-full max-w-[390px]">
           <Logo />
@@ -193,10 +193,10 @@ export function LoginPage({
         </div>
       </div>
 
-      <div className="relative hidden overflow-hidden bg-brand-deep p-14 text-white md:grid md:content-center">
+      <div className="relative hidden overflow-hidden bg-hero p-14 text-white md:grid md:content-center">
         <div
           aria-hidden="true"
-          className="absolute -right-12 -top-20 size-96 rounded-full border border-brand-light/45 ring-30 ring-brand-light/15 ring-offset-30 ring-offset-brand-deep"
+          className="absolute -right-12 -top-20 size-96 rounded-full border border-brand-light/45 ring-30 ring-brand-light/15 ring-offset-30 ring-offset-hero"
         />
         <div className="relative max-w-md">
           <Icon name="users" size={34} />

@@ -39,7 +39,7 @@ export function ResetPasswordPage({ onComplete }: { onComplete: () => Promise<vo
 
   return (
     <main className="grid min-h-dvh place-items-center bg-canvas px-4 py-12">
-      <div className="w-full max-w-[420px] rounded-xl border border-line bg-white p-6 shadow-panel">
+      <div className="w-full max-w-[420px] rounded-xl border border-line bg-surface p-6 shadow-panel">
         <Logo />
         <h1 className="mt-6 text-2xl font-bold tracking-tight">Set a new password</h1>
         <p className="mt-1 text-sm text-muted">

@@ -21,6 +21,7 @@ import {
   LogOut,
   Menu,
   Minus,
+  Moon,
   MoreHorizontal,
   PanelLeft,
   Pencil,
@@ -31,6 +32,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   Trash2,
   TrendingUp,
   UserPlus,
@@ -81,6 +83,8 @@ const iconMap = {
   eyeOff: EyeOff,
   edit: Pencil,
   trash: Trash2,
+  sun: Sun,
+  moon: Moon,
 } as const
 
 export type IconName = keyof typeof iconMap

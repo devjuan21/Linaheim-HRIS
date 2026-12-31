@@ -11,7 +11,7 @@ export function Badge({ value }: { value: string }) {
 
   const color = {
     positive: 'bg-neutral-soft text-ink',
-    waiting: 'border border-brand-line bg-white text-brand-deep',
+    waiting: 'border border-brand-line bg-surface text-brand-deep',
     negative: 'bg-brand-soft text-brand-deep',
     default: 'border border-line bg-canvas text-muted',
   }[tone]

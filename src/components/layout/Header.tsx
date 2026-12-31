@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { useTheme } from '../../context/ThemeContext'
 import type { CompanyRow } from '../../services/superAdminService'
 import type { Preferences, Role } from '../../types/hris'
 import { Avatar } from '../ui/Avatar'
@@ -39,7 +40,7 @@ type HeaderProps = {
   onSelectCompany: (id: string) => void
 }
 
-const panel = 'absolute z-30 rounded-xl border border-line bg-white p-1.5 shadow-lg'
+const panel = 'absolute z-30 rounded-xl border border-line bg-surface p-1.5 shadow-lg'
 
 export function Header({
   headerRef,
@@ -68,10 +69,12 @@ export function Header({
   selectedCompanyId,
   onSelectCompany,
 }: HeaderProps) {
+  const { theme, isTransitioning, toggleTheme } = useTheme()
+
   return (
     <header
       ref={headerRef}
-      className="relative z-20 flex h-14 items-center justify-between gap-2 border-b border-line bg-white px-3 sm:gap-3 sm:px-5"
+      className="relative z-20 flex h-14 items-center justify-between gap-2 border-b border-line bg-surface px-3 sm:gap-3 sm:px-5"
     >
       <div className="flex min-w-0 shrink items-center gap-2">
         <button
@@ -191,6 +194,17 @@ export function Header({
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          className={iconButton}
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          disabled={isTransitioning}
+          onClick={(e) => toggleTheme(e.currentTarget)}
+        >
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
+        </button>
 
         <div className="relative">
           <button

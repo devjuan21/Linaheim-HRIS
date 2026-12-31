@@ -32,9 +32,9 @@ export function Modal({
       onClick={(e) => {
         if (e.target === ref.current) close()
       }}
-      className="m-auto max-h-[90dvh] w-[min(94vw,680px)] overflow-auto rounded-xl border border-line bg-white p-0 text-ink shadow-2xl backdrop:bg-ink/45"
+      className="m-auto max-h-[90dvh] w-[min(94vw,680px)] overflow-auto rounded-xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/60"
     >
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-line bg-white px-5 py-2.5">
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-line bg-surface px-5 py-2.5">
         <h2 className="text-lg font-bold">{title}</h2>
         <button type="button" className={iconButton} aria-label="Close dialog" onClick={close}>
           <Icon name="close" />

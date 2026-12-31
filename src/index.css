@@ -3,26 +3,101 @@
 
 @theme static {
   --font-sans: 'Inter', sans-serif;
-  --color-ink: #252525;
-  --color-muted: #737373;
-  --color-line: #e5e5e5;
-  --color-control: #909090;
-  --color-canvas: #FAFAFA;
-  --color-neutral-soft: #F1F1F1;
-  --color-neutral-strong: #444444;
-  --color-neutral-mark: #737373;
+  --color-ink: var(--hris-ink);
+  --color-muted: var(--hris-muted);
+  --color-line: var(--hris-line);
+  --color-control: var(--hris-control);
+  --color-canvas: var(--hris-canvas);
+  --color-surface: var(--hris-surface);
+  --color-neutral-soft: var(--hris-neutral-soft);
+  --color-neutral-strong: var(--hris-neutral-strong);
+  --color-neutral-mark: var(--hris-neutral-mark);
   --color-brand: #ED1C24;
-  --color-brand-action: #B5121B;
-  --color-brand-deep: #B5121B;
-  --color-brand-dark: #8C0D14;
-  --color-brand-soft: #FDEBEC;
-  --color-brand-line: #f1c2c3;
-  --color-brand-mid: #d96a6e;
+  --color-brand-action: var(--hris-brand-action);
+  --color-brand-deep: var(--hris-brand-deep);
+  --color-brand-dark: var(--hris-brand-dark);
+  --color-brand-soft: var(--hris-brand-soft);
+  --color-brand-line: var(--hris-brand-line);
+  --color-brand-mid: var(--hris-brand-mid);
   --color-brand-light: #f39fa2;
   --color-brand-on-deep: #ffe5e6;
-  --color-chart-gray: #a5a5a5;
-  --color-chart-pale: #d4d4d4;
-  --shadow-panel: 0 1px 2px rgb(0 0 0 / 5%);
+  --color-hero: var(--hris-hero);
+  --color-chart-gray: var(--hris-chart-gray);
+  --color-chart-pale: var(--hris-chart-pale);
+  --shadow-panel: var(--hris-shadow-panel);
+}
+
+:root {
+  color-scheme: light;
+  --hris-ink: #252525;
+  --hris-muted: #737373;
+  --hris-line: #e5e5e5;
+  --hris-control: #909090;
+  --hris-canvas: #FAFAFA;
+  --hris-surface: #FFFFFF;
+  --hris-neutral-soft: #F1F1F1;
+  --hris-neutral-strong: #444444;
+  --hris-neutral-mark: #737373;
+  --hris-brand-action: #B5121B;
+  --hris-brand-deep: #B5121B;
+  --hris-brand-dark: #8C0D14;
+  --hris-brand-soft: #FDEBEC;
+  --hris-brand-line: #f1c2c3;
+  --hris-brand-mid: #d96a6e;
+  --hris-hero: #B5121B;
+  --hris-chart-gray: #a5a5a5;
+  --hris-chart-pale: #d4d4d4;
+  --hris-shadow-panel: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+html.dark {
+  color-scheme: dark;
+  --hris-ink: #F3F3F5;
+  --hris-muted: #A1A1AA;
+  --hris-line: #2B2B30;
+  --hris-control: #4B4B55;
+  --hris-canvas: #0F0F11;
+  --hris-surface: #18181B;
+  --hris-neutral-soft: #242429;
+  --hris-neutral-strong: #D4D4D8;
+  --hris-neutral-mark: #8E8E98;
+  --hris-brand-action: #D91A22;
+  --hris-brand-deep: #FF6B71;
+  --hris-brand-dark: #B5121B;
+  --hris-brand-soft: #2E1417;
+  --hris-brand-line: #5C2328;
+  --hris-brand-mid: #E05257;
+  --hris-hero: #8C0D14;
+  --hris-chart-gray: #71717A;
+  --hris-chart-pale: #3F3F46;
+  --hris-shadow-panel: 0 1px 3px rgb(0 0 0 / 40%);
+}
+
+/* Genuine circular reveal via View Transitions API — zero opacity fade or crossfade */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-theme-transition='to-dark']::view-transition-old(root) {
+  z-index: 1;
+}
+html[data-theme-transition='to-dark']::view-transition-new(root) {
+  z-index: 2;
+}
+
+html[data-theme-transition='to-light']::view-transition-new(root) {
+  z-index: 1;
+}
+html[data-theme-transition='to-light']::view-transition-old(root) {
+  z-index: 2;
+}
+
+html[data-theme-transition] *,
+html[data-theme-transition] *::before,
+html[data-theme-transition] *::after {
+  transition: none !important;
 }
 
 @layer base {
@@ -36,7 +111,7 @@
   }
 
   ::selection {
-    @apply bg-brand-soft text-brand-dark;
+    @apply bg-brand-soft text-brand-deep;
   }
 
   button:not(:disabled),

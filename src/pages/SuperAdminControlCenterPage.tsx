@@ -248,7 +248,7 @@ export function SuperAdminControlCenterPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-line bg-white p-1.5 shadow-panel">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-line bg-surface p-1.5 shadow-panel">
         {tabs.map(([key, label]) => (
           <button
             key={key}

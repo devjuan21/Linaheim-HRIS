@@ -227,7 +227,7 @@ export function UserManagementPage({
   return (
     <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-line bg-white p-1">
+        <div className="inline-flex rounded-lg border border-line bg-surface p-1">
           <button
             type="button"
             className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
@@ -257,7 +257,7 @@ export function UserManagementPage({
         <section className={`${card} overflow-hidden`}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas/40 px-3.5 py-2.5">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-              <label className="flex h-9 w-full min-w-[200px] max-w-xs items-center gap-2 rounded-lg border border-line bg-white px-2.5 sm:w-64">
+              <label className="flex h-9 w-full min-w-[200px] max-w-xs items-center gap-2 rounded-lg border border-line bg-surface px-2.5 sm:w-64">
                 <Icon name="search" size={15} className="text-muted" />
                 <input
                   type="search"

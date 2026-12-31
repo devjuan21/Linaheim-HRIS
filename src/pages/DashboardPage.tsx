@@ -200,6 +200,8 @@ export function DashboardPage({
                     contentStyle={{
                       borderRadius: '8px',
                       border: '1px solid var(--color-line)',
+                      backgroundColor: 'var(--color-surface)',
+                      color: 'var(--color-ink)',
                       fontSize: '12px',
                     }}
                   />
@@ -236,6 +238,8 @@ export function DashboardPage({
                       contentStyle={{
                         borderRadius: '8px',
                         border: '1px solid var(--color-line)',
+                        backgroundColor: 'var(--color-surface)',
+                        color: 'var(--color-ink)',
                         fontSize: '12px',
                       }}
                     />

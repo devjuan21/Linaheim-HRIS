@@ -2,6 +2,7 @@ import { Avatar } from '../components/ui/Avatar'
 import { Icon } from '../components/ui/Icon'
 import { SectionTitle } from '../components/ui/SectionTitle'
 import { card, field, ghost, primary, secondary } from '../components/ui/styles'
+import { useTheme } from '../context/ThemeContext'
 import type { Preferences, Role } from '../types/hris'
 
 export function SettingsPage({
@@ -19,6 +20,8 @@ export function SettingsPage({
   signOut: () => Promise<void>
   openHelp: () => void
 }) {
+  const { theme, isTransitioning, setThemeMode } = useTheme()
+
   return (
     <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
       <form
@@ -59,6 +62,34 @@ export function SettingsPage({
           />
           Weekly summary preference
         </label>
+        <div className="border-t border-line pt-4">
+          <span className="block text-sm font-semibold text-ink">Appearance</span>
+          <p className="mt-0.5 text-xs text-muted">
+            Choose Light Mode or Dark Mode. Your preference is saved automatically.
+          </p>
+          <div className="mt-2.5 inline-flex rounded-lg border border-line bg-canvas p-1">
+            <button
+              type="button"
+              disabled={isTransitioning}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                theme === 'light' ? 'bg-surface text-brand-deep shadow-panel' : 'text-muted hover:text-ink'
+              }`}
+              onClick={(e) => setThemeMode('light', e.currentTarget)}
+            >
+              <Icon name="sun" size={14} /> Light Mode
+            </button>
+            <button
+              type="button"
+              disabled={isTransitioning}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                theme === 'dark' ? 'bg-surface text-brand-deep shadow-panel' : 'text-muted hover:text-ink'
+              }`}
+              onClick={(e) => setThemeMode('dark', e.currentTarget)}
+            >
+              <Icon name="moon" size={14} /> Dark Mode
+            </button>
+          </div>
+        </div>
         <button type="submit" className={primary}>
           Save preferences
         </button>

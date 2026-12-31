@@ -152,7 +152,7 @@ export function RecordsTable({
           <button
             type="button"
             aria-label="Previous page"
-            className="inline-grid size-7 place-items-center rounded-md border border-line bg-white text-ink hover:border-control hover:bg-canvas disabled:opacity-45"
+            className="inline-grid size-7 place-items-center rounded-md border border-line bg-surface text-ink hover:border-control hover:bg-canvas disabled:opacity-45"
             disabled={offset === 0}
             onClick={() => setOffset(offset - 1)}
           >
@@ -164,7 +164,7 @@ export function RecordsTable({
           <button
             type="button"
             aria-label="Next page"
-            className="inline-grid size-7 place-items-center rounded-md border border-line bg-white text-ink hover:border-control hover:bg-canvas disabled:opacity-45"
+            className="inline-grid size-7 place-items-center rounded-md border border-line bg-surface text-ink hover:border-control hover:bg-canvas disabled:opacity-45"
             disabled={(offset + 1) * PAGE_SIZE >= rows.length}
             onClick={() => setOffset(offset + 1)}
           >

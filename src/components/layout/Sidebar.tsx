@@ -17,7 +17,7 @@ type SidebarProps = {
   signOut: () => void
 }
 
-const panel = 'absolute z-30 rounded-xl border border-line bg-white p-1.5 shadow-lg'
+const panel = 'absolute z-30 rounded-xl border border-line bg-surface p-1.5 shadow-lg'
 
 export function Sidebar({
   role,
@@ -42,7 +42,7 @@ export function Sidebar({
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex shrink-0 flex-col border-r border-line bg-white ${
+        className={`fixed inset-y-0 left-0 z-40 flex shrink-0 flex-col border-r border-line bg-surface ${
           mobile ? 'flex w-[235px]' : 'hidden lg:flex'
         } ${collapsed ? 'lg:w-[72px]' : 'lg:w-[232px]'}`}
       >
