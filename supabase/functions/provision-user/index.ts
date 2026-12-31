@@ -110,7 +110,6 @@ Deno.serve(async (req) => {
       const roleSlug = String(body.roleSlug || '').trim()
       const password = String(body.password || '')
       const confirmPassword = body.confirmPassword !== undefined ? String(body.confirmPassword) : password
-      const employeeId = body.employeeId ? String(body.employeeId).trim() : null
       const status = body.status === 'Inactive' ? 'Inactive' : 'Active'
       const phone = body.phone ? String(body.phone).trim() : null
 
@@ -148,28 +147,6 @@ Deno.serve(async (req) => {
           { code: 'DUPLICATE_EMAIL', error: 'An account with this email address already exists.' },
           409,
         )
-      }
-
-      // Check duplicate employee link
-      if (employeeId) {
-        const { data: empRow, error: empErr } = await adminClient
-          .from('employees')
-          .select('id, profile_id, full_name')
-          .eq('id', employeeId)
-          .single()
-
-        if (empErr || !empRow) {
-          return jsonResponse({ code: 'EMPLOYEE_NOT_FOUND', error: 'Selected employee record not found.' }, 404)
-        }
-        if (empRow.profile_id) {
-          return jsonResponse(
-            {
-              code: 'EMPLOYEE_ALREADY_LINKED',
-              error: `Employee "${empRow.full_name}" is already linked to another user account.`,
-            },
-            409,
-          )
-        }
       }
 
       const { data: roleRow } = await adminClient
@@ -231,14 +208,6 @@ Deno.serve(async (req) => {
           { onConflict: 'user_id,role_id' },
         )
         if (assignRoleErr) throw new Error(`Role assignment failed: ${assignRoleErr.message}`)
-
-        if (employeeId) {
-          const { error: linkErr } = await adminClient
-            .from('employees')
-            .update({ profile_id: newUserId })
-            .eq('id', employeeId)
-          if (linkErr) throw new Error(`Employee linking failed: ${linkErr.message}`)
-        }
       } catch (dbErr) {
         console.error('provision-user: rolling back Auth user due to DB error:', (dbErr as Error).message)
         await adminClient.auth.admin.deleteUser(newUserId).catch(() => {})
@@ -254,7 +223,7 @@ Deno.serve(async (req) => {
         table_name: 'profiles',
         module: 'User Management',
         record_id: newUserId,
-        new_data: { email, full_name: fullName, role_slug: roleSlug, status, employee_id: employeeId },
+        new_data: { email, full_name: fullName, role_slug: roleSlug, status },
       })
 
       return jsonResponse({
@@ -263,7 +232,6 @@ Deno.serve(async (req) => {
         fullName,
         role: roleRow.name,
         status,
-        employeeId,
       })
     }
 
@@ -274,7 +242,6 @@ Deno.serve(async (req) => {
       const email = String(body.email || '').trim().toLowerCase()
       const roleSlug = String(body.roleSlug || '').trim()
       const status = body.status === 'Inactive' ? 'Inactive' : 'Active'
-      const employeeId = body.employeeId ? String(body.employeeId).trim() : null
       const phone = body.phone ? String(body.phone).trim() : null
       const password = body.password ? String(body.password) : ''
 
@@ -301,24 +268,6 @@ Deno.serve(async (req) => {
           { code: 'FORBIDDEN_ROLE', error: 'Only Super Admin can assign privileged roles.' },
           403,
         )
-      }
-
-      if (employeeId) {
-        const { data: empRow } = await adminClient
-          .from('employees')
-          .select('id, profile_id, full_name')
-          .eq('id', employeeId)
-          .maybeSingle()
-        if (!empRow) return jsonResponse({ code: 'EMPLOYEE_NOT_FOUND', error: 'Selected employee not found.' }, 404)
-        if (empRow.profile_id && empRow.profile_id !== userId) {
-          return jsonResponse(
-            {
-              code: 'EMPLOYEE_ALREADY_LINKED',
-              error: `Employee "${empRow.full_name}" is already linked to another user account.`,
-            },
-            409,
-          )
-        }
       }
 
       const authUpdate: Record<string, unknown> = {
@@ -352,11 +301,6 @@ Deno.serve(async (req) => {
         if (roleErr) return jsonResponse({ code: 'ROLE_ASSIGN_FAILED', error: roleErr.message }, 500)
       }
 
-      await adminClient.from('employees').update({ profile_id: null }).eq('profile_id', userId)
-      if (employeeId) {
-        await adminClient.from('employees').update({ profile_id: userId }).eq('id', employeeId)
-      }
-
       if (status === 'Inactive') {
         await adminClient.from('user_sessions').update({ is_revoked: true }).eq('user_id', userId)
       }
@@ -367,7 +311,7 @@ Deno.serve(async (req) => {
         table_name: 'profiles',
         module: 'User Management',
         record_id: userId,
-        new_data: { email, full_name: fullName, role_slug: roleSlug, status, employee_id: employeeId },
+        new_data: { email, full_name: fullName, role_slug: roleSlug, status },
       })
 
       return jsonResponse({ userId, email, fullName, status })

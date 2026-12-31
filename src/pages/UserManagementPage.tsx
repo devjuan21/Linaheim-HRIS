@@ -24,14 +24,12 @@ type RoleRow = {
 
 export function UserManagementPage({
   accounts,
-  employees,
   currentUserId,
   currentRole,
   onRefresh,
   say,
 }: {
   accounts: Row[]
-  employees: Row[]
   currentUserId: string
   currentRole: Role
   onRefresh: () => Promise<void>
@@ -49,7 +47,6 @@ export function UserManagementPage({
   const [createOpen, setCreateOpen] = useState(false)
   const [showCreatePwd, setShowCreatePwd] = useState(false)
   const [createForm, setCreateForm] = useState({
-    employeeId: '',
     fullName: '',
     email: '',
     phone: '',
@@ -65,7 +62,6 @@ export function UserManagementPage({
   const [showEditPwd, setShowEditPwd] = useState(false)
   const [editForm, setEditForm] = useState({
     userId: '',
-    employeeId: '',
     fullName: '',
     email: '',
     phone: '',
@@ -101,7 +97,7 @@ export function UserManagementPage({
     (a) =>
       (!statusFilter || a.status === statusFilter) &&
       (!query ||
-        `${a.name} ${a.email} ${a.role} ${a.linked_employee} ${a.company} ${a.status}`
+        `${a.name} ${a.email} ${a.role} ${a.company} ${a.status}`
           .toLowerCase()
           .includes(query.toLowerCase())),
   )
@@ -116,7 +112,6 @@ export function UserManagementPage({
     setError('')
     setShowCreatePwd(false)
     setCreateForm({
-      employeeId: '',
       fullName: '',
       email: '',
       phone: '',
@@ -134,7 +129,6 @@ export function UserManagementPage({
     setEditUser(acc)
     setEditForm({
       userId: acc.id,
-      employeeId: acc.employee_id || '',
       fullName: acc.name || '',
       email: acc.email || '',
       phone: acc.phone || '',
@@ -166,7 +160,6 @@ export function UserManagementPage({
         password: createForm.password,
         confirmPassword: createForm.confirmPassword,
         status: createForm.status,
-        employeeId: createForm.employeeId || undefined,
       })
       setCreateOpen(false)
       say(`Account created for ${createForm.fullName.trim()}.`)
@@ -198,7 +191,6 @@ export function UserManagementPage({
         phone: editForm.phone.trim() || undefined,
         roleSlug: editForm.roleSlug,
         status: editForm.status,
-        employeeId: editForm.employeeId || undefined,
         password: editForm.password || undefined,
       })
       setEditUser(null)
@@ -283,7 +275,6 @@ export function UserManagementPage({
                   <tr>
                     <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Full Name</th>
                     <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Email</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Linked Employee</th>
                     <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Role</th>
                     <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Company</th>
                     <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Account Status</th>
@@ -307,7 +298,6 @@ export function UserManagementPage({
                           </div>
                         </td>
                         <td className="px-3.5 py-2 text-muted">{acc.email}</td>
-                        <td className="px-3.5 py-2 text-muted">{acc.linked_employee || '—'}</td>
                         <td className="px-3.5 py-2 font-medium text-ink">{acc.role}</td>
                         <td className="px-3.5 py-2 text-muted">{acc.company || 'All OneLGC'}</td>
                         <td className="px-3.5 py-2">
@@ -434,42 +424,16 @@ export function UserManagementPage({
         </section>
       )}
 
-      {/* CREATE EMPLOYEE ACCOUNT MODAL */}
+      {/* CREATE ACCOUNT MODAL */}
       {createOpen && (
-        <Modal title="Create Employee Account" close={() => setCreateOpen(false)}>
+        <Modal title="Create Account" close={() => setCreateOpen(false)}>
           <form className="space-y-3.5" onSubmit={handleCreateAccount}>
             <div>
               <h3 className="text-sm font-bold text-ink">Account Information</h3>
               <p className="text-xs text-muted">
-                Create a Supabase Authentication user account and assign its HRIS role.
+                Create a standalone Supabase Authentication user account and assign its HRIS role.
               </p>
             </div>
-
-            <label className="block space-y-1 text-sm font-semibold">
-              <span>Link to employee record <span className="font-normal text-muted">(optional)</span></span>
-              <select
-                className={field}
-                value={createForm.employeeId}
-                onChange={(e) => {
-                  const emp = employees.find((x) => x.id === e.target.value)
-                  setCreateForm((prev) => ({
-                    ...prev,
-                    employeeId: e.target.value,
-                    fullName: emp ? emp.name : prev.fullName,
-                    email: emp ? emp.email : prev.email,
-                    phone: emp ? emp.phone || prev.phone : prev.phone,
-                  }))
-                }}
-              >
-                <option value="">No employee link (standalone account)</option>
-                {employees.map((e) => (
-                  <option key={e.id} value={e.id} disabled={Boolean(e.profile_id)}>
-                    {e.name} ({e.employee_number || e.email})
-                    {e.profile_id ? ' — Already linked' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1 text-sm font-semibold">
@@ -615,37 +579,15 @@ export function UserManagementPage({
               </label>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block space-y-1 text-sm font-semibold">
-                <span>Phone number</span>
-                <input
-                  type="tel"
-                  className={field}
-                  value={editForm.phone}
-                  onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))}
-                />
-              </label>
-              <label className="block space-y-1 text-sm font-semibold">
-                <span>Linked employee record</span>
-                <select
-                  className={field}
-                  value={editForm.employeeId}
-                  onChange={(e) => setEditForm((p) => ({ ...p, employeeId: e.target.value }))}
-                >
-                  <option value="">No employee link</option>
-                  {employees.map((e) => (
-                    <option
-                      key={e.id}
-                      value={e.id}
-                      disabled={Boolean(e.profile_id && e.profile_id !== editUser.id)}
-                    >
-                      {e.name} ({e.employee_number || e.email})
-                      {e.profile_id && e.profile_id !== editUser.id ? ' — Linked to another' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="block space-y-1 text-sm font-semibold">
+              <span>Phone number <span className="font-normal text-muted">(optional)</span></span>
+              <input
+                type="tel"
+                className={field}
+                value={editForm.phone}
+                onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))}
+              />
+            </label>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1 text-sm font-semibold">
@@ -741,7 +683,6 @@ export function UserManagementPage({
               ['Work Email', viewUser.email],
               ['Phone', viewUser.phone || '—'],
               ['Assigned Role', viewUser.role],
-              ['Linked Employee', viewUser.linked_employee || '—'],
               ['Company', viewUser.company || 'All OneLGC'],
               ['Account Status', <Badge key="st" value={viewUser.status} />],
               ['Created Date', viewUser.created_at ? dateLabel(viewUser.created_at.slice(0, 10)) : '—'],

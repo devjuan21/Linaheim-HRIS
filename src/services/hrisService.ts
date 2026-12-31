@@ -209,7 +209,6 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
     const activeRoleEntry =
       roleList.find((ur) => (ur as { is_active?: boolean }).is_active !== false) || roleList[0]
     const roleObj = activeRoleEntry?.roles as { name?: string; slug?: string } | undefined
-    const linkedEmp = Employees.find((e) => e.profile_id === u.id)
     return {
       id: u.id,
       name: u.full_name,
@@ -217,9 +216,7 @@ export async function fetchAllWorkspaceData(attendanceDate: string): Promise<Rec
       phone: u.phone || '',
       role: roleObj?.name || 'Employee',
       role_slug: roleObj?.slug || 'employee',
-      employee_id: linkedEmp?.id || '',
-      linked_employee: linkedEmp ? `${linkedEmp.name} (${linkedEmp.employee_number})` : '—',
-      company: linkedEmp?.company || 'All OneLGC',
+      company: 'All OneLGC',
       created_at: u.created_at || '',
       last_login_at: u.last_login_at || '',
       status: u.status,
@@ -695,7 +692,6 @@ export async function createEmployeeAccount(payload: {
   password: string
   confirmPassword: string
   status: 'Active' | 'Inactive'
-  employeeId?: string
   phone?: string
 }) {
   return invokeProvisionUser({ action: 'create', ...payload })
@@ -707,7 +703,6 @@ export async function editEmployeeAccount(payload: {
   email: string
   roleSlug: string
   status: 'Active' | 'Inactive'
-  employeeId?: string
   phone?: string
   password?: string
 }) {

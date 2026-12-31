@@ -673,7 +673,6 @@ function HRISShell() {
                 role === 'Super Admin' ? (
                   <UserManagementPage
                     accounts={data['User Management']}
-                    employees={scoped}
                     currentUserId={authUser.userId}
                     currentRole={role}
                     onRefresh={() => loadWorkspace(authUser, date)}
