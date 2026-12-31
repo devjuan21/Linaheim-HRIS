@@ -18,6 +18,9 @@ type RecordsTableProps = {
   cell: (r: Row, k: string, m: string) => ReactNode
   open: (r: Row) => void
   renderActions?: (r: Row) => ReactNode
+  selectedIds?: string[]
+  onToggleSelect?: (id: string) => void
+  onToggleAll?: (pageIds: string[]) => void
 }
 
 export function RecordsTable({
@@ -31,10 +34,16 @@ export function RecordsTable({
   cell,
   open,
   renderActions,
+  selectedIds,
+  onToggleSelect,
+  onToggleAll,
 }: RecordsTableProps) {
   if (!rows.length) return <Empty />
 
   const totalPages = Math.ceil(rows.length / PAGE_SIZE)
+  const pageRows = rows.slice(offset * PAGE_SIZE, (offset + 1) * PAGE_SIZE)
+  const selectable = Boolean(selectedIds && onToggleSelect && onToggleAll)
+  const allSelected = selectable && pageRows.length > 0 && pageRows.every((r) => selectedIds!.includes(r.id))
 
   return (
     <>
@@ -42,6 +51,17 @@ export function RecordsTable({
         <table className="w-full border-collapse text-left text-sm">
           <thead className="bg-canvas text-muted">
             <tr>
+              {selectable && (
+                <th scope="col" className="w-10 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all on page"
+                    className="size-4 accent-brand"
+                    checked={allSelected}
+                    onChange={() => onToggleAll!(pageRows.map((r) => r.id))}
+                  />
+                </th>
+              )}
               {columns.map((k) => {
                 const active = sort?.key === k
                 return (
@@ -70,8 +90,19 @@ export function RecordsTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {rows.slice(offset * PAGE_SIZE, (offset + 1) * PAGE_SIZE).map((r) => (
+            {pageRows.map((r) => (
               <tr key={r.id} className="hover:bg-canvas">
+                {selectable && (
+                  <td className="w-10 px-4 py-2.5">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${r.name || r.id}`}
+                      className="size-4 accent-brand"
+                      checked={selectedIds!.includes(r.id)}
+                      onChange={() => onToggleSelect!(r.id)}
+                    />
+                  </td>
+                )}
                 {columns.map((k) => (
                   <td key={k} className="min-w-20 px-4 py-2.5 text-muted">
                     {cell(r, k, module)}

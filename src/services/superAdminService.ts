@@ -245,3 +245,58 @@ export async function saveTrainingProgram(row: Row, isNew: boolean) {
     : await sb.from('training_programs').update(payload).eq('id', row.id)
   if (error) throw error
 }
+
+export type DocumentCategoryRow = {
+  id: string
+  code: string
+  name: string
+  is_required: boolean
+  retention_years: number
+  status: string
+}
+
+export async function fetchDocumentCategories(): Promise<DocumentCategoryRow[]> {
+  const sb = requireSupabase()
+  const { data, error } = await sb.from('document_categories').select('*').order('name')
+  if (error) throw error
+  return data || []
+}
+
+export async function saveDocumentCategory(
+  payload: { id?: string; code: string; name: string; is_required: boolean; retention_years: number; status: string },
+) {
+  const sb = requireSupabase()
+  const row = {
+    code: payload.code,
+    name: payload.name,
+    is_required: payload.is_required,
+    retention_years: payload.retention_years,
+    status: payload.status,
+  }
+  const { error } = payload.id
+    ? await sb.from('document_categories').update(row).eq('id', payload.id)
+    : await sb.from('document_categories').insert(row)
+  if (error) throw error
+}
+
+export async function saveAnnouncementRecord(payload: {
+  id?: string
+  title: string
+  body: string
+  event_date: string | null
+  category: string
+  is_published: boolean
+}) {
+  const sb = requireSupabase()
+  const row = {
+    title: payload.title,
+    body: payload.body,
+    event_date: payload.event_date || null,
+    category: payload.category || 'General',
+    is_published: payload.is_published,
+  }
+  const { error } = payload.id
+    ? await sb.from('announcements').update(row).eq('id', payload.id)
+    : await sb.from('announcements').insert(row)
+  if (error) throw error
+}

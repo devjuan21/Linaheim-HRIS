@@ -12,6 +12,7 @@ import {
   fetchRolesAndPermissions,
   provisionEmployeeAccount,
   updateAccountStatus,
+  updateUserProfile,
 } from '../services/hrisService'
 import type { Role, Row } from '../types/hris'
 
@@ -43,6 +44,8 @@ export function UserManagementPage({
   const [rolesList, setRolesList] = useState<RoleRow[]>([])
   const [rolePerms, setRolePerms] = useState<Record<string, string[]>>({})
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [editProfileUser, setEditProfileUser] = useState<Row | null>(null)
+  const [editProfileName, setEditProfileName] = useState('')
   const [roleModalUser, setRoleModalUser] = useState<Row | null>(null)
   const [selectedRoleSlug, setSelectedRoleSlug] = useState('employee')
   const [inviteForm, setInviteForm] = useState({
@@ -209,6 +212,16 @@ export function UserManagementPage({
                             <button
                               type="button"
                               className={ghost}
+                              onClick={() => {
+                                setEditProfileUser(acc)
+                                setEditProfileName(acc.name)
+                              }}
+                            >
+                              Edit profile
+                            </button>
+                            <button
+                              type="button"
+                              className={ghost}
                               disabled={isSelf}
                               title={isSelf ? 'Cannot modify your own role' : 'Change role'}
                               onClick={() => {
@@ -372,6 +385,43 @@ export function UserManagementPage({
               </button>
               <button type="submit" className={primary} disabled={submitting}>
                 {submitting ? 'Provisioning...' : 'Send invitation'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {editProfileUser && (
+        <Modal title={`Edit profile · ${editProfileUser.email}`} close={() => setEditProfileUser(null)}>
+          <form
+            className="space-y-4"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              try {
+                await updateUserProfile(editProfileUser.id, editProfileName)
+                setEditProfileUser(null)
+                say('User profile updated.')
+                await onRefresh()
+              } catch (err) {
+                say(err instanceof Error ? err.message : 'Unable to update profile.')
+              }
+            }}
+          >
+            <label className="block space-y-1.5 font-semibold">
+              Full name
+              <input
+                className={field}
+                required
+                value={editProfileName}
+                onChange={(e) => setEditProfileName(e.target.value)}
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" className={secondary} onClick={() => setEditProfileUser(null)}>
+                Cancel
+              </button>
+              <button type="submit" className={primary}>
+                Save profile
               </button>
             </div>
           </form>

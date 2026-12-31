@@ -227,8 +227,27 @@ export const schemas: Record<string, ModuleSchema> = {
 export const attendanceSchema: { singular: string; description: string; fields: Field[]; columns: string[] } = {
   singular: 'attendance record',
   description: 'Monitor daily clock-ins, working hours, and attendance exceptions.',
-  fields: [],
+  fields: [
+    ['employee', 'Employee', 'employees'],
+    ['date', 'Attendance date', 'date'],
+    ['clockIn', 'Clock-in time (HH:MM)', 'time', true],
+    ['clockOut', 'Clock-out time (HH:MM)', 'time', true],
+    ['status', 'Attendance status', ['Present', 'Late', 'Absent', 'Half-day', 'On leave', 'Rest day', 'Holiday']],
+    ['remarks', 'Remarks', 'textarea', true],
+  ],
   columns: ['employee', 'date', 'clockIn', 'clockOut', 'hours', 'overtime', 'status'],
+}
+
+export const moduleTableMap: Record<string, string> = {
+  Employees: 'employees',
+  Departments: 'departments',
+  Positions: 'positions',
+  Attendance: 'attendance_records',
+  'Leave Management': 'leave_requests',
+  Payroll: 'payroll_run_employees',
+  Recruitment: 'job_applications',
+  Performance: 'performance_reviews',
+  Training: 'training_programs',
 }
 
 export const columnLabels: Record<string, string> = {

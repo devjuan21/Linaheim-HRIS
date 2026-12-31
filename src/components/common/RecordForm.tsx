@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { daysBetween, money, net, period, schemas, today } from '../../data/hrisSchema'
+import { attendanceSchema, daysBetween, money, net, period, schemas, today } from '../../data/hrisSchema'
 import type { Row } from '../../types/hris'
 import { field, primary, secondary } from '../ui/styles'
 
@@ -33,11 +33,13 @@ export function RecordForm({
     Payroll: 'PAY',
     'User Management': 'USR',
   }
+  const activeSchema = module === 'Attendance' ? attendanceSchema : schemas[module]
   const [values, setValues] = useState<Row>(() => ({
     id:
       row?.id ||
       `${prefixMap[module] || module.slice(0, 3).toUpperCase()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
     employee: people[0]?.id || '',
+    date: today,
     period: month || period,
     start: today,
     end: today,
@@ -52,7 +54,7 @@ export function RecordForm({
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const result = { ...values }
-    for (const [key, label, , optional] of schemas[module].fields) {
+    for (const [key, label, , optional] of activeSchema.fields) {
       result[key] = (result[key] || '').trim()
       if (!optional && !result[key]) {
         setError(`Enter ${label.toLowerCase()} before saving.`)
@@ -78,7 +80,7 @@ export function RecordForm({
   return (
     <form onSubmit={submit}>
       <div className="grid gap-3 sm:grid-cols-2">
-        {schemas[module].fields.map(([key, label, type = 'text', optional]) => {
+        {activeSchema.fields.map(([key, label, type = 'text', optional]) => {
           const options = Array.isArray(type)
             ? type.map((t) => [t, t])
             : type === 'departments'
@@ -159,7 +161,7 @@ export function RecordForm({
           Cancel
         </button>
         <button type="submit" className={primary}>
-          Save {schemas[module].singular}
+          Save {activeSchema.singular}
         </button>
       </div>
     </form>

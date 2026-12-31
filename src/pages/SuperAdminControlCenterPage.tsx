@@ -6,23 +6,27 @@ import { Modal } from '../components/ui/Modal'
 import { SectionTitle } from '../components/ui/SectionTitle'
 import { card, danger, field, ghost, primary, secondary } from '../components/ui/styles'
 import { dateLabel, today } from '../data/hrisSchema'
-import { fetchRolesAndPermissions } from '../services/hrisService'
+import { deleteModuleRecord, fetchAnnouncements, fetchRolesAndPermissions } from '../services/hrisService'
 import {
   archiveOrRestoreRecord,
   createCustomRole,
   fetchAllPermissions,
   fetchApprovalWorkflows,
   fetchAuditLogs,
+  fetchDocumentCategories,
   fetchHrPolicies,
   fetchSystemSettings,
+  saveAnnouncementRecord,
   saveApprovalWorkflow,
   saveCompany,
+  saveDocumentCategory,
   saveHrPolicy,
   saveSystemSetting,
   transferEmployeeAffiliate,
   updateRolePermissions,
   type AuditLogRow,
   type CompanyRow,
+  type DocumentCategoryRow,
   type HrPolicyRow,
   type PermissionRow,
   type SystemSettingRow,
@@ -30,7 +34,14 @@ import {
 } from '../services/superAdminService'
 import type { Row } from '../types/hris'
 
-type SectionTab = 'monitoring' | 'organization' | 'permissions' | 'system' | 'policies' | 'workflows'
+type SectionTab =
+  | 'monitoring'
+  | 'organization'
+  | 'permissions'
+  | 'system'
+  | 'policies'
+  | 'workflows'
+  | 'docs_announcements'
 
 export function SuperAdminControlCenterPage({
   companies,
@@ -58,8 +69,25 @@ export function SuperAdminControlCenterPage({
   const [settingDrafts, setSettingDrafts] = useState<Record<string, string>>({})
   const [policies, setPolicies] = useState<HrPolicyRow[]>([])
   const [workflows, setWorkflows] = useState<WorkflowRow[]>([])
+  const [docCategories, setDocCategories] = useState<DocumentCategoryRow[]>([])
+  const [announcements, setAnnouncements] = useState<
+    { id: string; title: string; body: string; event_date: string | null; category: string }[]
+  >([])
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([])
   const [auditQuery, setAuditQuery] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState<{
+    table: string
+    id: string
+    label: string
+  } | null>(null)
+  const [docCatModal, setDocCatModal] = useState<Partial<DocumentCategoryRow> | null>(null)
+  const [annModal, setAnnModal] = useState<{
+    id?: string
+    title: string
+    body: string
+    event_date: string
+    category: string
+  } | null>(null)
 
   // Modals
   const [companyModal, setCompanyModal] = useState<Partial<CompanyRow> | null>(null)
@@ -85,14 +113,17 @@ export function SuperAdminControlCenterPage({
   async function loadControlData() {
     setLoading(true)
     try {
-      const [permsData, rolesData, settingsData, policiesData, wfData, logsData] = await Promise.all([
-        fetchAllPermissions().catch(() => []),
-        fetchRolesAndPermissions().catch(() => ({ roles: [], rolePermissions: [] })),
-        fetchSystemSettings().catch(() => []),
-        fetchHrPolicies().catch(() => []),
-        fetchApprovalWorkflows().catch(() => []),
-        fetchAuditLogs(60).catch(() => []),
-      ])
+      const [permsData, rolesData, settingsData, policiesData, wfData, logsData, docCatData, annData] =
+        await Promise.all([
+          fetchAllPermissions().catch(() => []),
+          fetchRolesAndPermissions().catch(() => ({ roles: [], rolePermissions: [] })),
+          fetchSystemSettings().catch(() => []),
+          fetchHrPolicies().catch(() => []),
+          fetchApprovalWorkflows().catch(() => []),
+          fetchAuditLogs(60).catch(() => []),
+          fetchDocumentCategories().catch(() => []),
+          fetchAnnouncements().catch(() => []),
+        ])
       setPermissions(permsData)
       setRolesList(rolesData.roles)
       const grouped: Record<string, string[]> = {}
@@ -111,6 +142,8 @@ export function SuperAdminControlCenterPage({
       setPolicies(policiesData)
       setWorkflows(wfData)
       setAuditLogs(logsData)
+      setDocCategories(docCatData)
+      setAnnouncements(annData)
     } finally {
       setLoading(false)
     }
@@ -140,6 +173,7 @@ export function SuperAdminControlCenterPage({
     ['system', 'System Configuration'],
     ['policies', 'HR Policies'],
     ['workflows', 'Approval Workflows'],
+    ['docs_announcements', 'Documents & Announcements'],
   ]
 
   async function handleSaveCompany(e: FormEvent) {
@@ -380,7 +414,7 @@ export function SuperAdminControlCenterPage({
                           </button>
                           <button
                             type="button"
-                            className={c.status === 'Archived' ? secondary : danger}
+                            className={c.status === 'Archived' ? secondary : ghost}
                             onClick={async () => {
                               try {
                                 await archiveOrRestoreRecord('companies', c.id, c.status !== 'Archived')
@@ -392,6 +426,15 @@ export function SuperAdminControlCenterPage({
                             }}
                           >
                             {c.status === 'Archived' ? 'Restore' : 'Archive'}
+                          </button>
+                          <button
+                            type="button"
+                            className={danger}
+                            onClick={() =>
+                              setConfirmDelete({ table: 'companies', id: c.id, label: c.name })
+                            }
+                          >
+                            Delete
                           </button>
                         </div>
                       </td>
@@ -427,11 +470,21 @@ export function SuperAdminControlCenterPage({
                       <h3 className="font-bold text-ink">{r.name}</h3>
                       <span className="text-xs text-muted">{r.slug}</span>
                     </div>
-                    {isSuper && (
+                    {isSuper ? (
                       <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-deep">
                         Unrestricted
                       </span>
-                    )}
+                    ) : r.is_custom ? (
+                      <button
+                        type="button"
+                        className={danger}
+                        onClick={() =>
+                          setConfirmDelete({ table: 'roles', id: r.id, label: r.name })
+                        }
+                      >
+                        Delete
+                      </button>
+                    ) : null}
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-1.5">
                     {permissions.map((p) => {
@@ -540,6 +593,7 @@ export function SuperAdminControlCenterPage({
                     <th className="px-4 py-3 font-semibold">Policy Name</th>
                     <th className="px-4 py-3 font-semibold">Rule Value</th>
                     <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -552,6 +606,22 @@ export function SuperAdminControlCenterPage({
                       </td>
                       <td className="px-4 py-2.5">
                         <Badge value={p.is_active ? 'Active' : 'Inactive'} />
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <div className="inline-flex gap-1.5">
+                          <button type="button" className={ghost} onClick={() => setPolicyModal(p)}>
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className={danger}
+                            onClick={() =>
+                              setConfirmDelete({ table: 'hr_policies', id: p.id, label: p.policy_name })
+                            }
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -596,21 +666,35 @@ export function SuperAdminControlCenterPage({
                       <Badge value={wf.is_active ? 'Active' : 'Inactive'} />
                     </td>
                     <td className="px-4 py-2.5 text-right">
-                      <button
-                        type="button"
-                        className={secondary}
-                        onClick={async () => {
-                          try {
-                            await saveApprovalWorkflow({ ...wf, is_active: !wf.is_active })
-                            say('Workflow updated.')
-                            await loadControlData()
-                          } catch (err) {
-                            say(err instanceof Error ? err.message : 'Update failed.')
+                      <div className="inline-flex gap-1.5">
+                        <button type="button" className={ghost} onClick={() => setWorkflowModal(wf)}>
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className={secondary}
+                          onClick={async () => {
+                            try {
+                              await saveApprovalWorkflow({ ...wf, is_active: !wf.is_active })
+                              say('Workflow updated.')
+                              await loadControlData()
+                            } catch (err) {
+                              say(err instanceof Error ? err.message : 'Update failed.')
+                            }
+                          }}
+                        >
+                          {wf.is_active ? 'Disable' : 'Enable'}
+                        </button>
+                        <button
+                          type="button"
+                          className={danger}
+                          onClick={() =>
+                            setConfirmDelete({ table: 'approval_workflows', id: wf.id, label: wf.name })
                           }
-                        }}
-                      >
-                        {wf.is_active ? 'Disable' : 'Enable'}
-                      </button>
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -618,6 +702,268 @@ export function SuperAdminControlCenterPage({
             </table>
           </div>
         </section>
+      )}
+
+      {tab === 'docs_announcements' && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className={`${card} overflow-hidden`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-4">
+              <SectionTitle title="HR Announcements" subtitle="Publish, edit, and delete announcements" />
+              <button
+                type="button"
+                className={primary}
+                onClick={() => setAnnModal({ title: '', body: '', event_date: today, category: 'General' })}
+              >
+                <Icon name="plus" size={16} /> New announcement
+              </button>
+            </div>
+            {!announcements.length ? (
+              <Empty label="No announcements published" />
+            ) : (
+              <ul className="divide-y divide-line">
+                {announcements.map((a) => (
+                  <li key={a.id} className="flex items-start justify-between gap-3 p-4">
+                    <div>
+                      <strong className="text-ink">{a.title}</strong>
+                      <p className="mt-0.5 text-sm text-muted">{a.body}</p>
+                      {a.event_date && (
+                        <span className="mt-1 inline-block text-xs text-muted">
+                          {dateLabel(a.event_date)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        className={ghost}
+                        onClick={() =>
+                          setAnnModal({
+                            id: a.id,
+                            title: a.title,
+                            body: a.body,
+                            event_date: a.event_date || '',
+                            category: a.category,
+                          })
+                        }
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className={danger}
+                        onClick={() =>
+                          setConfirmDelete({ table: 'announcements', id: a.id, label: a.title })
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className={`${card} overflow-hidden`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-4">
+              <SectionTitle title="Document Categories" subtitle="Manage HR document requirements & retention" />
+              <button
+                type="button"
+                className={primary}
+                onClick={() =>
+                  setDocCatModal({ code: '', name: '', is_required: false, retention_years: 7, status: 'Active' })
+                }
+              >
+                <Icon name="plus" size={16} /> Add category
+              </button>
+            </div>
+            {!docCategories.length ? (
+              <Empty label="No document categories configured" />
+            ) : (
+              <ul className="divide-y divide-line">
+                {docCategories.map((dc) => (
+                  <li key={dc.id} className="flex items-center justify-between gap-3 p-4">
+                    <div>
+                      <strong className="text-ink">{dc.name}</strong>
+                      <p className="text-xs text-muted">
+                        {dc.code} · {dc.retention_years} yr retention
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button type="button" className={ghost} onClick={() => setDocCatModal(dc)}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className={danger}
+                        onClick={() =>
+                          setConfirmDelete({ table: 'document_categories', id: dc.id, label: dc.name })
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+
+      {confirmDelete && (
+        <Modal title="Confirm deletion" close={() => setConfirmDelete(null)}>
+          <p className="text-ink">
+            Are you sure you want to delete <strong>{confirmDelete.label}</strong>?
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" className={secondary} onClick={() => setConfirmDelete(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={danger}
+              onClick={async () => {
+                try {
+                  await deleteModuleRecord(confirmDelete.table, confirmDelete.id)
+                  setConfirmDelete(null)
+                  say(`"${confirmDelete.label}" deleted.`)
+                  await Promise.all([onRefresh(), loadControlData()])
+                } catch (err) {
+                  say(err instanceof Error ? err.message : 'Unable to delete record.')
+                  setConfirmDelete(null)
+                }
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {annModal && (
+        <Modal title={annModal.id ? 'Edit announcement' : 'New announcement'} close={() => setAnnModal(null)}>
+          <form
+            className="space-y-4"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              try {
+                await saveAnnouncementRecord({
+                  ...annModal,
+                  event_date: annModal.event_date || null,
+                  is_published: true,
+                })
+                setAnnModal(null)
+                say('Announcement saved.')
+                await Promise.all([onRefresh(), loadControlData()])
+              } catch (err) {
+                say(err instanceof Error ? err.message : 'Unable to save announcement.')
+              }
+            }}
+          >
+            <label className="block space-y-1.5 font-semibold">
+              Title
+              <input
+                className={field}
+                required
+                value={annModal.title}
+                onChange={(e) => setAnnModal((p) => (p ? { ...p, title: e.target.value } : p))}
+              />
+            </label>
+            <label className="block space-y-1.5 font-semibold">
+              Event date (optional)
+              <input
+                type="date"
+                className={field}
+                value={annModal.event_date}
+                onChange={(e) => setAnnModal((p) => (p ? { ...p, event_date: e.target.value } : p))}
+              />
+            </label>
+            <label className="block space-y-1.5 font-semibold">
+              Message
+              <textarea
+                className={`${field} min-h-24 py-2`}
+                required
+                value={annModal.body}
+                onChange={(e) => setAnnModal((p) => (p ? { ...p, body: e.target.value } : p))}
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" className={secondary} onClick={() => setAnnModal(null)}>
+                Cancel
+              </button>
+              <button type="submit" className={primary}>
+                Save announcement
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {docCatModal && (
+        <Modal
+          title={docCatModal.id ? 'Edit document category' : 'New document category'}
+          close={() => setDocCatModal(null)}
+        >
+          <form
+            className="space-y-4"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              try {
+                await saveDocumentCategory({
+                  id: docCatModal.id,
+                  code: docCatModal.code || '',
+                  name: docCatModal.name || '',
+                  is_required: Boolean(docCatModal.is_required),
+                  retention_years: Number(docCatModal.retention_years || 7),
+                  status: docCatModal.status || 'Active',
+                })
+                setDocCatModal(null)
+                say('Document category saved.')
+                await loadControlData()
+              } catch (err) {
+                say(err instanceof Error ? err.message : 'Unable to save category.')
+              }
+            }}
+          >
+            <label className="block space-y-1.5 font-semibold">
+              Code
+              <input
+                className={field}
+                required
+                value={docCatModal.code || ''}
+                onChange={(e) => setDocCatModal((p) => ({ ...p, code: e.target.value }))}
+              />
+            </label>
+            <label className="block space-y-1.5 font-semibold">
+              Name
+              <input
+                className={field}
+                required
+                value={docCatModal.name || ''}
+                onChange={(e) => setDocCatModal((p) => ({ ...p, name: e.target.value }))}
+              />
+            </label>
+            <label className="block space-y-1.5 font-semibold">
+              Retention (years)
+              <input
+                type="number"
+                min={1}
+                className={field}
+                value={docCatModal.retention_years ?? 7}
+                onChange={(e) => setDocCatModal((p) => ({ ...p, retention_years: Number(e.target.value) }))}
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" className={secondary} onClick={() => setDocCatModal(null)}>
+                Cancel
+              </button>
+              <button type="submit" className={primary}>
+                Save category
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {companyModal && (
@@ -842,11 +1188,12 @@ export function SuperAdminControlCenterPage({
               e.preventDefault()
               try {
                 await saveHrPolicy({
+                  id: policyModal.id,
                   module: policyModal.module || 'Attendance',
                   policy_key: policyModal.policy_key || '',
                   policy_name: policyModal.policy_name || '',
                   policy_value: policyModal.policy_value || {},
-                  is_active: true,
+                  is_active: policyModal.is_active ?? true,
                 })
                 setPolicyModal(null)
                 say('HR policy saved.')
@@ -908,9 +1255,10 @@ export function SuperAdminControlCenterPage({
               e.preventDefault()
               try {
                 await saveApprovalWorkflow({
+                  id: workflowModal.id,
                   module: workflowModal.module || '',
                   name: workflowModal.name || '',
-                  is_active: true,
+                  is_active: workflowModal.is_active ?? true,
                 })
                 setWorkflowModal(null)
                 say('Workflow added.')

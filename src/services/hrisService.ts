@@ -294,6 +294,243 @@ export async function deleteDepartmentRecord(departmentId: string, reason?: stri
   if (error) throw error
 }
 
+export async function deleteModuleRecord(tableName: string, recordId: string, reason?: string) {
+  const sb = requireSupabase()
+  const { error } = await sb.rpc('admin_delete_record', {
+    p_table_name: tableName,
+    p_record_id: recordId,
+    p_reason: reason || 'Deleted by Super Admin',
+  })
+  if (error) throw error
+}
+
+export async function saveAttendanceRecord(row: Row, isNew: boolean) {
+  const sb = requireSupabase()
+  const dateStr = row.date || new Date().toISOString().slice(0, 10)
+  const toIso = (t?: string) => (t && /^\d{2}:\d{2}/.test(t) ? `${dateStr}T${t.slice(0, 5)}:00` : null)
+  const timeIn = toIso(row.clockIn)
+  const timeOut = toIso(row.clockOut)
+  let totalMinutes = 0
+  if (timeIn && timeOut) {
+    totalMinutes = Math.max(0, Math.round((Date.parse(timeOut) - Date.parse(timeIn)) / 60000))
+  }
+
+  const payload = {
+    employee_id: row.employee,
+    attendance_date: dateStr,
+    time_in: timeIn,
+    time_out: timeOut,
+    total_working_minutes: totalMinutes,
+    status: row.status || 'Present',
+    remarks: row.remarks || null,
+  }
+  const { error } = isNew
+    ? await sb.from('attendance_records').insert(payload)
+    : await sb.from('attendance_records').update(payload).eq('id', row.id)
+  if (error) throw error
+}
+
+export async function saveLeaveRequestRecord(row: Row, totalDays: number, isNew: boolean) {
+  const sb = requireSupabase()
+  const { data: lt, error: ltError } = await sb
+    .from('leave_types')
+    .select('id')
+    .eq('name', row.type)
+    .single()
+  if (ltError || !lt) throw ltError || new Error('Leave type not found')
+
+  const payload = {
+    employee_id: row.employee,
+    leave_type_id: lt.id,
+    start_date: row.start,
+    end_date: row.end,
+    total_days: totalDays,
+    reason: row.reason,
+  }
+  const { error } = isNew
+    ? await sb.from('leave_requests').insert(payload)
+    : await sb.from('leave_requests').update(payload).eq('id', row.id)
+  if (error) throw error
+}
+
+export async function savePayrollRecord(row: Row, isNew: boolean) {
+  const sb = requireSupabase()
+  const periodCode = row.period || new Date().toISOString().slice(0, 7)
+  const basic = Number(row.salary || 0)
+  const allowances = Number(row.allowances || 0)
+  const overtime = Number(row.overtime || 0)
+  const deductions = Number(row.deductions || 0)
+  const gross = basic + allowances + overtime
+  const netPay = gross - deductions
+  const mappedStatus = row.status === 'Processed' ? 'Finalized' : 'Draft'
+
+  if (!isNew) {
+    const { error } = await sb
+      .from('payroll_run_employees')
+      .update({
+        basic_salary: basic,
+        allowances_total: allowances,
+        overtime_pay: overtime,
+        gross_pay: gross,
+        other_deductions: deductions,
+        total_deductions: deductions,
+        net_pay: netPay,
+        status: mappedStatus,
+      })
+      .eq('id', row.id)
+    if (error) throw error
+    return
+  }
+
+  // Find or create payroll period
+  let { data: periodRow } = await sb
+    .from('payroll_periods')
+    .select('id')
+    .eq('code', periodCode)
+    .maybeSingle()
+
+  if (!periodRow) {
+    const startDate = `${periodCode}-01`
+    const [y, m] = periodCode.split('-').map(Number)
+    const lastDay = new Date(y, m, 0).getDate()
+    const endDate = `${periodCode}-${String(lastDay).padStart(2, '0')}`
+    const { data: createdPeriod, error: pErr } = await sb
+      .from('payroll_periods')
+      .insert({ code: periodCode, name: `Payroll ${periodCode}`, start_date: startDate, end_date: endDate, pay_date: endDate })
+      .select('id')
+      .single()
+    if (pErr || !createdPeriod) throw pErr || new Error('Unable to create payroll period')
+    periodRow = createdPeriod
+  }
+
+  // Find or create payroll run
+  let { data: runRow } = await sb
+    .from('payroll_runs')
+    .select('id')
+    .eq('payroll_period_id', periodRow.id)
+    .order('run_number', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (!runRow) {
+    const { data: createdRun, error: rErr } = await sb
+      .from('payroll_runs')
+      .insert({ payroll_period_id: periodRow.id, run_number: 1, status: 'Draft' })
+      .select('id')
+      .single()
+    if (rErr || !createdRun) throw rErr || new Error('Unable to create payroll run')
+    runRow = createdRun
+  }
+
+  const { error } = await sb.from('payroll_run_employees').insert({
+    payroll_run_id: runRow.id,
+    payroll_period_id: periodRow.id,
+    employee_id: row.employee,
+    basic_salary: basic,
+    allowances_total: allowances,
+    overtime_pay: overtime,
+    gross_pay: gross,
+    other_deductions: deductions,
+    total_deductions: deductions,
+    net_pay: netPay,
+    status: mappedStatus,
+  })
+  if (error) throw error
+}
+
+export async function saveRecruitmentRecord(row: Row, positions: Row[], isNew: boolean) {
+  const sb = requireSupabase()
+  if (!isNew) {
+    const { error } = await sb
+      .from('job_applications')
+      .update({ status: row.status || 'Applied' })
+      .eq('id', row.id)
+    if (error) throw error
+    return
+  }
+
+  const parts = row.name.trim().split(/\s+/)
+  const first_name = parts[0] || row.name
+  const last_name = parts.length > 1 ? parts.slice(1).join(' ') : '-'
+
+  const { data: applicant, error: appErr } = await sb
+    .from('applicants')
+    .upsert({ first_name, last_name, email: row.email }, { onConflict: 'email' })
+    .select('id')
+    .single()
+  if (appErr || !applicant) throw appErr || new Error('Unable to save applicant')
+
+  let { data: posting } = await sb
+    .from('job_postings')
+    .select('id')
+    .eq('title', row.vacancy)
+    .limit(1)
+    .maybeSingle()
+
+  if (!posting) {
+    const pos = positions.find((p) => p.name === row.vacancy)
+    if (!pos?.department_id) {
+      throw new Error('Create a department and position for this vacancy first.')
+    }
+    const { data: newPosting, error: postErr } = await sb
+      .from('job_postings')
+      .insert({
+        code: `JOB-${Date.now().toString().slice(-6)}`,
+        title: row.vacancy,
+        department_id: pos.department_id,
+        position_id: pos.id,
+        status: 'Open',
+      })
+      .select('id')
+      .single()
+    if (postErr || !newPosting) throw postErr || new Error('Unable to create job posting')
+    posting = newPosting
+  }
+
+  const { data: jobApp, error: jaErr } = await sb
+    .from('job_applications')
+    .insert({
+      job_posting_id: posting.id,
+      applicant_id: applicant.id,
+      status: row.status || 'Applied',
+    })
+    .select('id')
+    .single()
+  if (jaErr) throw jaErr
+
+  if (row.interview && jobApp) {
+    await sb.from('interviews').insert({
+      job_application_id: jobApp.id,
+      scheduled_at: `${row.interview}T09:00:00Z`,
+    })
+  }
+}
+
+export async function savePerformanceRecord(row: Row, isNew: boolean) {
+  const sb = requireSupabase()
+  const payload = {
+    employee_id: row.employee,
+    period_label: row.period,
+    overall_rating: Number(row.rating || 3),
+    remarks: row.remarks || null,
+    status: row.status || 'Draft',
+  }
+  const { error } = isNew
+    ? await sb.from('performance_reviews').insert(payload)
+    : await sb.from('performance_reviews').update(payload).eq('id', row.id)
+  if (error) throw error
+}
+
+export async function updateUserProfile(targetUserId: string, fullName: string, phone?: string) {
+  const sb = requireSupabase()
+  const { error } = await sb.rpc('admin_update_user_profile', {
+    p_target_user_id: targetUserId,
+    p_full_name: fullName,
+    p_phone: phone || null,
+  })
+  if (error) throw error
+}
+
 export async function savePositionRecord(row: Row, departments: Row[], isNew: boolean) {
   const sb = requireSupabase()
   const dept = departments.find((d) => d.name === row.department)

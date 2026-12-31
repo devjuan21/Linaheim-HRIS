@@ -21,6 +21,7 @@ import {
   emptyWorkspaceData,
   leaveTypes,
   moduleRoutes,
+  moduleTableMap,
   money,
   net,
   period,
@@ -40,16 +41,20 @@ import { SuperAdminControlCenterPage } from './pages/SuperAdminControlCenterPage
 import { UserManagementPage } from './pages/UserManagementPage'
 import { defaultRouteForRole, fetchCurrentUserContext, signOutUser } from './services/authService'
 import {
-  createLeaveRequest,
-  deleteDepartmentRecord,
+  deleteModuleRecord,
   fetchAllWorkspaceData,
   fetchAnnouncements,
   fetchNotifications,
   markNotificationsRead,
   processLeaveDecision,
+  saveAttendanceRecord,
   saveDepartmentRecord,
   saveEmployeeRecord,
+  saveLeaveRequestRecord,
+  savePayrollRecord,
+  savePerformanceRecord,
   savePositionRecord,
+  saveRecruitmentRecord,
   saveUserPreferences,
   updateAccountStatus,
 } from './services/hrisService'
@@ -103,6 +108,8 @@ function HRISShell() {
   const [modal, setModal] = useState<ModalState | null>(null)
   const [deleteError, setDeleteError] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
   const [toast, setToast] = useState('')
   const [readNotices, setReadNotices] = useState(false)
   const [prefs, setPrefs] = useState<Preferences>({ name: 'HRIS-Linaheim', email: true, weekly: false })
@@ -235,9 +242,10 @@ function HRISShell() {
   const pending = leaves.filter((r) => r.status === 'Pending').length
 
   const canEdit = (module: string) => {
-    if (module === 'User Management') return role === 'Super Admin'
+    if (role === 'Super Admin') return Boolean(schemas[module] || module === 'Attendance')
+    if (module === 'User Management') return false
     if (module === 'Payroll') return payrollAuthorized
-    return adminHR && !!schemas[module]
+    return adminHR && Boolean(schemas[module] || module === 'Attendance')
   }
   const canCreate = (module: string) => module === 'Leave Management' || canEdit(module)
   const canReview = (r: Row) =>
@@ -317,6 +325,7 @@ function HRISShell() {
     setStatus('')
     setSort(null)
     setOffset(0)
+    setSelectedIds([])
   }
 
   function handleSort(key: string) {
@@ -346,6 +355,7 @@ function HRISShell() {
   async function save(module: string, form: Row) {
     if (!authUser) return
     const isNew = !data[module]?.some((r) => r.id === form.id)
+    const activeSchema = module === 'Attendance' ? attendanceSchema : schemas[module]
     try {
       if (module === 'Departments') {
         await saveDepartmentRecord(form, isNew)
@@ -353,28 +363,51 @@ function HRISShell() {
         await savePositionRecord(form, depts, isNew)
       } else if (module === 'Employees') {
         await saveEmployeeRecord(form, depts, data.Positions, isNew)
+      } else if (module === 'Attendance') {
+        await saveAttendanceRecord(form, isNew)
+      } else if (module === 'Leave Management') {
+        await saveLeaveRequestRecord(form, Math.max(1, daysBetween(form.start, form.end)), isNew)
+      } else if (module === 'Payroll') {
+        await savePayrollRecord(form, isNew)
+      } else if (module === 'Recruitment') {
+        await saveRecruitmentRecord(form, data.Positions, isNew)
+      } else if (module === 'Performance') {
+        await savePerformanceRecord(form, isNew)
       } else if (module === 'Training') {
         await saveTrainingProgram(form, isNew)
-      } else if (module === 'Leave Management' && isNew) {
-        await createLeaveRequest({
-          employeeId: form.employee,
-          leaveTypeName: form.type,
-          startDate: form.start,
-          endDate: form.end,
-          totalDays: Math.max(1, daysBetween(form.start, form.end)),
-          reason: form.reason,
-        })
       } else {
-        throw new Error(`Saving ${module} records directly requires a dedicated form workflow.`)
+        throw new Error(`Unsupported module: ${module}`)
       }
       setModal(null)
       say(
-        `${schemas[module].singular[0].toUpperCase() + schemas[module].singular.slice(1)} saved to Supabase.`,
+        `${activeSchema.singular[0].toUpperCase() + activeSchema.singular.slice(1)} saved to Supabase.`,
       )
       await loadWorkspace(authUser, date)
     } catch (err) {
       say(err instanceof Error ? err.message : 'Unable to save record.')
     }
+  }
+
+  function exportTableCsv(moduleName: string, columns: string[], rows: Row[]) {
+    const csvCell = (val: string) => `"${String(val ?? '').replaceAll('"', '""')}"`
+    const header = columns.map((c) => csvCell(columnLabels[c] || c)).join(',')
+    const lines = rows.map((r) =>
+      columns
+        .map((c) => {
+          if (c === 'employee') return csvCell(person(r.employee)?.name || r.employee || '')
+          if (c === 'net') return csvCell(String(net(r)))
+          if (c === 'count') return csvCell(String(workforce.filter((e) => e.department === r.name).length))
+          return csvCell(r[c] || '')
+        })
+        .join(','),
+    )
+    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `HRIS-Linaheim-${moduleName.toLowerCase().replaceAll(' ', '-')}.csv`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   async function handleConfirmAction() {
@@ -799,26 +832,46 @@ function HRISShell() {
                             />
                           )}
                         </div>
-                        {page === 'Attendance' && (
-                          <button
-                            type="button"
-                            className={secondary}
-                            onClick={() => setModal({ kind: 'calendar' })}
-                          >
-                            <Icon name="calendar" size={16} />
-                            Calendar
-                          </button>
-                        )}
-                        {page === 'Recruitment' && (
-                          <button
-                            type="button"
-                            className={secondary}
-                            onClick={() => setModal({ kind: 'vacancies' })}
-                          >
-                            <Icon name="briefcase" size={16} />
-                            Job vacancies
-                          </button>
-                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {role === 'Super Admin' && selectedIds.length > 0 && (
+                            <button
+                              type="button"
+                              className={danger}
+                              onClick={() => setBulkConfirmOpen(true)}
+                            >
+                              <Icon name="trash" size={15} /> Delete selected ({selectedIds.length})
+                            </button>
+                          )}
+                          {role === 'Super Admin' && matching.length > 0 && (
+                            <button
+                              type="button"
+                              className={secondary}
+                              onClick={() => exportTableCsv(page, schema.columns, matching)}
+                            >
+                              <Icon name="download" size={15} /> Export CSV
+                            </button>
+                          )}
+                          {page === 'Attendance' && (
+                            <button
+                              type="button"
+                              className={secondary}
+                              onClick={() => setModal({ kind: 'calendar' })}
+                            >
+                              <Icon name="calendar" size={16} />
+                              Calendar
+                            </button>
+                          )}
+                          {page === 'Recruitment' && (
+                            <button
+                              type="button"
+                              className={secondary}
+                              onClick={() => setModal({ kind: 'vacancies' })}
+                            >
+                              <Icon name="briefcase" size={16} />
+                              Job vacancies
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <RecordsTable
                         module={page}
@@ -830,15 +883,28 @@ function HRISShell() {
                         onSort={handleSort}
                         cell={cell}
                         open={(row) => setModal({ kind: 'view', module: page, row })}
+                        selectedIds={role === 'Super Admin' && moduleTableMap[page] ? selectedIds : undefined}
+                        onToggleSelect={(id) =>
+                          setSelectedIds((prev) =>
+                            prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+                          )
+                        }
+                        onToggleAll={(pageIds) =>
+                          setSelectedIds((prev) =>
+                            pageIds.every((id) => prev.includes(id))
+                              ? prev.filter((id) => !pageIds.includes(id))
+                              : [...new Set([...prev, ...pageIds])],
+                          )
+                        }
                         renderActions={
-                          page === 'Departments' && role === 'Super Admin'
+                          role === 'Super Admin' && moduleTableMap[page]
                             ? (r) => (
                                 <div className="inline-flex items-center justify-end gap-1">
                                   <button
                                     type="button"
                                     className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ink hover:bg-canvas"
                                     onClick={() => setModal({ kind: 'view', module: page, row: r })}
-                                    aria-label={`View ${r.name}`}
+                                    aria-label={`View ${r.name || r.id}`}
                                   >
                                     <Icon name="eye" size={14} /> View
                                   </button>
@@ -846,10 +912,23 @@ function HRISShell() {
                                     type="button"
                                     className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ink hover:bg-canvas"
                                     onClick={() => setModal({ kind: 'form', module: page, row: r })}
-                                    aria-label={`Edit ${r.name}`}
+                                    aria-label={`Edit ${r.name || r.id}`}
                                   >
                                     <Icon name="edit" size={14} /> Edit
                                   </button>
+                                  {r.status === 'Archived' &&
+                                    ['Employees', 'Departments', 'Positions', 'Training'].includes(page) && (
+                                      <button
+                                        type="button"
+                                        className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ink hover:bg-canvas"
+                                        onClick={() =>
+                                          setModal({ kind: 'confirm', module: page, row: r, action: 'Active' })
+                                        }
+                                        aria-label={`Restore ${r.name || r.id}`}
+                                      >
+                                        <Icon name="restore" size={14} /> Restore
+                                      </button>
+                                    )}
                                   <button
                                     type="button"
                                     className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-brand-deep hover:bg-brand-soft"
@@ -857,7 +936,7 @@ function HRISShell() {
                                       setDeleteError('')
                                       setModal({ kind: 'delete', module: page, row: r })
                                     }}
-                                    aria-label={`Delete ${r.name}`}
+                                    aria-label={`Delete ${r.name || r.id}`}
                                   >
                                     <Icon name="trash" size={14} /> Delete
                                   </button>
@@ -884,7 +963,7 @@ function HRISShell() {
       {modal?.kind === 'form' && (
         <Modal
           key={`${modalModule}-${modalRow?.id || 'new'}`}
-          title={`${modalRow ? 'Edit' : modalModule === 'Payroll' ? 'Compute' : 'New'} ${schemas[modalModule].singular}`}
+          title={`${modalRow ? 'Edit' : modalModule === 'Payroll' ? 'Compute' : 'New'} ${(modalModule === 'Attendance' ? attendanceSchema : schemas[modalModule]).singular}`}
           close={() => setModal(null)}
         >
           <RecordForm
@@ -901,7 +980,7 @@ function HRISShell() {
             cancel={() => setModal(null)}
             month={month}
           />
-          {modalModule === 'Departments' && modalRow && role === 'Super Admin' && (
+          {modalRow && role === 'Super Admin' && moduleTableMap[modalModule] && (
             <div className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-4">
               <span className="text-xs text-muted">
                 Restricted Super Admin action
@@ -911,10 +990,11 @@ function HRISShell() {
                 className={danger}
                 onClick={() => {
                   setDeleteError('')
-                  setModal({ kind: 'delete', module: 'Departments', row: modalRow })
+                  setModal({ kind: 'delete', module: modalModule, row: modalRow })
                 }}
               >
-                <Icon name="trash" size={15} /> Delete Department
+                <Icon name="trash" size={15} /> Delete{' '}
+                {(modalModule === 'Attendance' ? attendanceSchema : schemas[modalModule]).singular}
               </button>
             </div>
           )}
@@ -1114,17 +1194,20 @@ function HRISShell() {
         </Modal>
       )}
 
-      {modal?.kind === 'delete' && modalRow && modalModule === 'Departments' && (
+      {modal?.kind === 'delete' && modalRow && moduleTableMap[modalModule] && (
         <Modal
-          title="Delete Department?"
+          title={`Delete ${(modalModule === 'Attendance' ? attendanceSchema : schemas[modalModule]).singular.replace(/^\w/, (c) => c.toUpperCase())}?`}
           close={() => {
             setDeleteError('')
             setModal(null)
           }}
         >
           <p className="text-ink">
-            Are you sure you want to delete <strong>{modalRow.name}</strong>? This action will
-            affect the department&apos;s organizational records.
+            Are you sure you want to delete{' '}
+            <strong>
+              {modalRow.name || person(modalRow.employee)?.name || modalRow.id}
+            </strong>
+            ? This action will permanently remove the record if no protected dependencies exist.
           </p>
 
           {deleteError && (
@@ -1133,30 +1216,36 @@ function HRISShell() {
               className="mt-4 space-y-3 rounded-lg border border-brand-line bg-brand-soft p-3 text-sm text-brand-deep"
             >
               <p>{deleteError}</p>
-              {modalRow.status !== 'Archived' && (
-                <button
-                  type="button"
-                  className={secondary}
-                  onClick={async () => {
-                    try {
-                      await archiveOrRestoreRecord(
-                        'departments',
-                        modalRow.id,
-                        true,
-                        'Archived instead of delete due to dependent records',
-                      )
-                      setDeleteError('')
-                      setModal(null)
-                      say(`Department "${modalRow.name}" archived.`)
-                      await loadWorkspace(authUser, date)
-                    } catch (err) {
-                      setDeleteError(err instanceof Error ? err.message : 'Unable to archive department.')
-                    }
-                  }}
-                >
-                  Archive Department Instead
-                </button>
-              )}
+              {modalRow.status !== 'Archived' &&
+                ['Employees', 'Departments', 'Positions', 'Training'].includes(modalModule) && (
+                  <button
+                    type="button"
+                    className={secondary}
+                    onClick={async () => {
+                      const archiveTable = moduleTableMap[modalModule] as
+                        | 'employees'
+                        | 'departments'
+                        | 'positions'
+                        | 'training_programs'
+                      try {
+                        await archiveOrRestoreRecord(
+                          archiveTable,
+                          modalRow.id,
+                          true,
+                          'Archived instead of delete due to dependent records',
+                        )
+                        setDeleteError('')
+                        setModal(null)
+                        say(`Record archived.`)
+                        await loadWorkspace(authUser, date)
+                      } catch (err) {
+                        setDeleteError(err instanceof Error ? err.message : 'Unable to archive record.')
+                      }
+                    }}
+                  >
+                    Archive Instead
+                  </button>
+                )}
             </div>
           )}
 
@@ -1180,20 +1269,69 @@ function HRISShell() {
                 setDeleteError('')
                 setDeleting(true)
                 try {
-                  await deleteDepartmentRecord(modalRow.id)
+                  await deleteModuleRecord(moduleTableMap[modalModule], modalRow.id)
                   setModal(null)
-                  say(`Department "${modalRow.name}" deleted.`)
+                  say('Record deleted from Supabase.')
                   await loadWorkspace(authUser, date)
                 } catch (err) {
-                  setDeleteError(
-                    err instanceof Error ? err.message : 'Unable to delete department.',
-                  )
+                  setDeleteError(err instanceof Error ? err.message : 'Unable to delete record.')
                 } finally {
                   setDeleting(false)
                 }
               }}
             >
-              {deleting ? 'Deleting...' : 'Delete Department'}
+              {deleting
+                ? 'Deleting...'
+                : `Delete ${(modalModule === 'Attendance' ? attendanceSchema : schemas[modalModule]).singular.replace(/^\w/, (c) => c.toUpperCase())}`}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {bulkConfirmOpen && moduleTableMap[page] && (
+        <Modal title="Confirm bulk deletion" close={() => setBulkConfirmOpen(false)}>
+          <p className="text-ink">
+            Delete <strong>{selectedIds.length}</strong> selected record(s) from{' '}
+            <strong>{page}</strong>? Records with protected dependencies or finalized payroll locks
+            will be skipped.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              className={secondary}
+              disabled={deleting}
+              onClick={() => setBulkConfirmOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={dangerSolid}
+              disabled={deleting}
+              onClick={async () => {
+                setDeleting(true)
+                let deleted = 0
+                let skipped = 0
+                for (const id of selectedIds) {
+                  try {
+                    await deleteModuleRecord(moduleTableMap[page], id, 'Bulk deleted by Super Admin')
+                    deleted++
+                  } catch {
+                    skipped++
+                  }
+                }
+                setDeleting(false)
+                setBulkConfirmOpen(false)
+                setSelectedIds([])
+                say(
+                  skipped > 0
+                    ? `Deleted ${deleted} record(s); ${skipped} protected record(s) skipped.`
+                    : `Deleted ${deleted} record(s).`,
+                )
+                await loadWorkspace(authUser, date)
+              }}
+            >
+              {deleting ? 'Processing...' : `Delete ${selectedIds.length} record(s)`}
             </button>
           </div>
         </Modal>
