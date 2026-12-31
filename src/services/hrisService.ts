@@ -591,13 +591,82 @@ export async function saveEmployeeRecord(
   if (error) throw error
 }
 
+async function invokeProvisionUser(body: Record<string, unknown>) {
+  const sb = requireSupabase()
+  const {
+    data: { session },
+    error: sessionErr,
+  } = await sb.auth.getSession()
+
+  if (sessionErr || !session?.access_token) {
+    throw new Error('Your session has expired. Please sign out and sign in again.')
+  }
+
+  const { data, error } = await sb.functions.invoke('provision-user', {
+    body,
+    headers: {
+      Authorization: `Bearer ${session.access_token}`,
+    },
+  })
+
+  if (error) {
+    // Extract structured server error from FunctionsHttpError
+    const errObj = error as { name?: string; message?: string; context?: Response }
+    if (errObj.name === 'FunctionsHttpError' && errObj.context) {
+      let serverMsg = ''
+      try {
+        const parsed = (await errObj.context.json()) as { error?: string; message?: string }
+        serverMsg = parsed?.error || parsed?.message || ''
+      } catch {
+        serverMsg = ''
+      }
+      const status = errObj.context.status
+      console.error('Edge Function HTTP error:', { status, message: serverMsg || errObj.message })
+      if (status === 404) {
+        throw new Error(
+          'The "provision-user" Edge Function is not deployed on this Supabase project. Deploy it with: npx supabase functions deploy provision-user',
+        )
+      }
+      if (status === 401) {
+        throw new Error(serverMsg || 'Invalid or expired session. Please sign in again.')
+      }
+      if (status === 403) {
+        throw new Error(serverMsg || 'You are not authorized to perform this account operation.')
+      }
+      throw new Error(serverMsg || `Account service returned HTTP ${status}.`)
+    }
+
+    if (errObj.name === 'FunctionsFetchError') {
+      console.error('Edge Function fetch/network error:', errObj.message)
+      throw new Error(
+        'Unable to reach the "provision-user" Edge Function. Confirm it is deployed to your Supabase project (npx supabase functions deploy provision-user) and check your network connection.',
+      )
+    }
+
+    if (errObj.name === 'FunctionsRelayError') {
+      console.error('Edge Function relay error:', errObj.message)
+      throw new Error(
+        'Supabase Edge Function relay error. Check the "provision-user" function logs in your Supabase Dashboard.',
+      )
+    }
+
+    console.error('Edge Function error:', errObj.message)
+    throw new Error(errObj.message || 'Unexpected error invoking account service.')
+  }
+
+  if (data?.error) {
+    throw new Error(String(data.error))
+  }
+
+  return data
+}
+
 export async function updateAccountStatus(profileId: string, status: 'Active' | 'Inactive' | 'Suspended') {
   const sb = requireSupabase()
-  const { data, error } = await sb.functions.invoke('provision-user', {
-    body: { action: 'set_status', userId: profileId, status },
-  })
-  if (error || data?.error) {
-    // Fallback to PostgreSQL RPC if Edge Function is not deployed
+  try {
+    await invokeProvisionUser({ action: 'set_status', userId: profileId, status })
+  } catch {
+    // Fallback to PostgreSQL RPC if Edge Function is not deployed yet
     const { error: rpcErr } = await sb.rpc('admin_set_account_status', {
       p_target_user_id: profileId,
       p_status: status,
@@ -620,17 +689,12 @@ export async function createEmployeeAccount(payload: {
   fullName: string
   roleSlug: string
   password: string
+  confirmPassword: string
   status: 'Active' | 'Inactive'
   employeeId?: string
   phone?: string
 }) {
-  const sb = requireSupabase()
-  const { data, error } = await sb.functions.invoke('provision-user', {
-    body: { action: 'create', ...payload },
-  })
-  if (error) throw error
-  if (data?.error) throw new Error(data.error)
-  return data
+  return invokeProvisionUser({ action: 'create', ...payload })
 }
 
 export async function editEmployeeAccount(payload: {
@@ -643,13 +707,7 @@ export async function editEmployeeAccount(payload: {
   phone?: string
   password?: string
 }) {
-  const sb = requireSupabase()
-  const { data, error } = await sb.functions.invoke('provision-user', {
-    body: { action: 'update', ...payload },
-  })
-  if (error) throw error
-  if (data?.error) throw new Error(data.error)
-  return data
+  return invokeProvisionUser({ action: 'update', ...payload })
 }
 
 export async function fetchRolesAndPermissions() {

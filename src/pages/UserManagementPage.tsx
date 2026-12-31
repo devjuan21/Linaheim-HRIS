@@ -158,6 +158,7 @@ export function UserManagementPage({
         phone: createForm.phone.trim() || undefined,
         roleSlug: createForm.roleSlug,
         password: createForm.password,
+        confirmPassword: createForm.confirmPassword,
         status: createForm.status,
         employeeId: createForm.employeeId || undefined,
       })
